@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { readDb } from "../../../lib/db";
+import { getStore } from "../../../lib/store";
 
 export const dynamic = "force-dynamic";
 
 /** Tutti i runner e le uscite. Nel prototipo il filtro avviene sul client. */
-export function GET() {
-  return NextResponse.json(readDb());
+export async function GET() {
+  return NextResponse.json(await getStore().getState());
 }

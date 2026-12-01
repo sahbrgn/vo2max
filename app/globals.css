@@ -126,10 +126,14 @@ h3 {
   border-bottom: 1px solid var(--border);
 }
 
+.topbar {
+  padding-top: env(safe-area-inset-top);
+}
+
 .topbar-inner {
   max-width: 980px;
   margin: 0 auto;
-  padding: 10px 16px;
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -211,7 +215,7 @@ main.container {
 .footer {
   color: var(--muted);
   font-size: 0.8rem;
-  padding-bottom: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
 /* Hero */

@@ -34,7 +34,7 @@ export function buildSeed(now = new Date()): Db {
     minute: number,
     data: Omit<Run, "id" | "startsAt" | "messages" | "createdAt"> & { messages?: [string, string][] },
   ): Run => {
-    const id = `r-${++n}`;
+    const id = `demo-${++n}`;
     const startsAt = romeDayAt(now, dayOffset, hour, minute);
     return {
       ...data,

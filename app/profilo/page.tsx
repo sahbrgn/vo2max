@@ -7,6 +7,10 @@ import { PaceInput } from "../../components/PaceInput";
 import { NEIGHBORHOODS } from "../../lib/milano";
 import type { Runner } from "../../lib/types";
 
+// Con il selettore chiunque può "diventare" un runner di esempio: online va abilitato esplicitamente.
+const SHOW_DEMO_PROFILES =
+  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEMO_PROFILES === "on";
+
 export default function ProfilePage() {
   const { me, runners, setMeId, call, loading } = useApp();
   const router = useRouter();
@@ -124,8 +128,11 @@ export default function ProfilePage() {
         </button>
       </form>
 
+      {(SHOW_DEMO_PROFILES || me) && (
       <details className="demo card">
-        <summary>Prova il prototipo come un runner di esempio</summary>
+        <summary>{SHOW_DEMO_PROFILES ? "Prova il prototipo come un runner di esempio" : "Altre opzioni"}</summary>
+        {SHOW_DEMO_PROFILES && (
+        <>
         <p className="muted small">Comodo per vedere l&apos;app dal punto di vista di chi organizza un&apos;uscita.</p>
         <div className="demo-list">
           {[...runners.values()].slice(0, 10).map((r) => (
@@ -141,12 +148,15 @@ export default function ProfilePage() {
             </button>
           ))}
         </div>
+        </>
+        )}
         {me && (
           <button className="btn-link" onClick={() => setMeId(null)}>
             Esci dal profilo
           </button>
         )}
       </details>
+      )}
     </div>
   );
 }

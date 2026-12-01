@@ -8,12 +8,19 @@ import { NavProfile } from "../components/NavProfile";
 export const metadata: Metadata = {
   title: "vo2max · Corri insieme a Milano",
   description: "Trova runner con il tuo ritmo e uscite di gruppo vicino a casa. Prototipo su Milano.",
+  applicationName: "vo2max",
+  appleWebApp: { capable: true, title: "vo2max", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0f766e",
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#171e1c" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

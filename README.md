@@ -13,6 +13,7 @@ Prototipo che parte da **Milano**.
 - **Iscrizione e chat** per ogni uscita.
 - **Organizza un'uscita**, con fascia di ritmo suggerita in base al tuo profilo.
 - **Mappa dei ritrovi** milanesi (Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana…) con informazioni pratiche: acqua, fondo, illuminazione.
+- **Installabile sul telefono**: icona e apertura a schermo intero con "Aggiungi a schermata Home".
 
 Tutti gli orari sono gestiti nel fuso di Milano, a prescindere da dove gira il server.
 
@@ -25,8 +26,29 @@ npm test           # test della logica (ritmi, orari, compatibilità, validazion
 npm run build      # build di produzione
 ```
 
-Al primo avvio viene creato `data/db.json` con 10 runner e 12 uscite di esempio nelle due settimane successive.
-Per ripartire da zero basta cancellare il file. Dalla pagina **Profilo** puoi anche "entrare" come uno dei runner di esempio.
+Senza configurazione i dati stanno in `data/db.json`, creato al primo avvio con 10 runner e 12 uscite di esempio
+nelle due settimane successive. Per ripartire da zero basta cancellare il file.
+In sviluppo, dalla pagina **Profilo** puoi anche "entrare" come uno dei runner di esempio.
+
+Per aprirla dal telefono sulla stessa rete Wi-Fi: `npm run dev -- -H 0.0.0.0` e poi `http://<IP-del-computer>:3000`.
+
+## Database e pubblicazione online
+
+Con la variabile `DATABASE_URL` impostata l'app usa **Postgres** (per esempio Supabase) al posto del file:
+
+```bash
+DATABASE_URL="postgresql://..." npm run db:setup -- --seed   # crea le tabelle e i dati di esempio
+DATABASE_URL="postgresql://..." npm run dev
+```
+
+La guida passo passo per avere un link pubblico (Supabase + Vercel) e installare l'app sul telefono è in
+**[docs/PUBBLICARE.md](docs/PUBBLICARE.md)**.
+
+I test dell'archivio girano sempre sul file; per provarli anche su Postgres (il database indicato viene **svuotato**):
+
+```bash
+TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/vo2max_test" npm test
+```
 
 ## Struttura
 
@@ -39,14 +61,17 @@ lib/
   pace.ts         conversione e formattazione dei ritmi
   time.ts         orari nel fuso Europe/Rome
   validate.ts     validazione degli input delle API
-  db.ts, seed.ts  archivio JSON locale e dati di esempio
+  seed.ts         dati di esempio
+  store/          accesso ai dati: file JSON (sviluppo) o Postgres (produzione)
+db/schema.sql     tabelle del database
+scripts/          installazione del database
+docs/             guida alla pubblicazione
 tests/            test con Vitest
 ```
 
 ## Limiti del prototipo (da fare prima di andare online)
 
 - **Nessuna autenticazione**: l'identità è un id salvato nel browser. Serve un login vero (email o Strava).
-- **Archivio su file JSON**: va sostituito da un database (es. Postgres + PostGIS, o Supabase).
 - La chat si aggiorna solo ricaricando o inviando un messaggio (niente tempo reale).
 - Nessuna moderazione né funzioni di sicurezza (profili verificati, gruppi solo donne, condivisione della posizione).
 - Ritmi inseriti a mano: il prossimo passo naturale è l'import da Strava.
