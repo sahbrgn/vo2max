@@ -1,0 +1,207 @@
+import { romeDayAt } from "./time";
+import type { Db, Run, Runner } from "./types";
+
+/** Dati dimostrativi: runner e uscite di Milano nelle prossime due settimane. */
+export function buildSeed(now = new Date()): Db {
+  const createdAt = now.toISOString();
+  const r = (
+    id: string,
+    name: string,
+    easy: number,
+    mp: number,
+    neighborhood: string,
+    goalRace?: string,
+    bio?: string,
+  ): Runner => ({ id, name, easyPace: easy, marathonPace: mp, neighborhood, goalRace, bio, createdAt });
+
+  const runners: Runner[] = [
+    r("u-giulia", "Giulia R.", 335, 300, "isola", "Milano Marathon 2027", "Obiettivo sub 3h30, cerco compagni per i lunghi."),
+    r("u-marco", "Marco T.", 315, 280, "navigli", "Milano Marathon 2027", "Alzaia del Naviglio è casa mia."),
+    r("u-sara", "Sara B.", 380, 345, "porta-venezia", "Mezza di Milano", "Seconda mezza, corro con calma."),
+    r("u-luca", "Luca F.", 290, 255, "citylife", "Berlin Marathon 2027", "Ripetute al Monte Stella il martedì."),
+    r("u-chiara", "Chiara M.", 355, 320, "citta-studi", "Milano Marathon 2027"),
+    r("u-paolo", "Paolo D.", 400, 365, "lambrate", "Prima maratona!", "Prima maratona, tutto nuovo."),
+    r("u-elena", "Elena V.", 325, 290, "porta-romana", "Valencia 2027"),
+    r("u-davide", "Davide C.", 345, 310, "nolo", "Milano Marathon 2027", "Lunghi sulla Martesana la domenica."),
+    r("u-anna", "Anna G.", 370, 335, "bicocca"),
+    r("u-fede", "Federico L.", 305, 270, "san-siro", "Milano Marathon 2027"),
+  ];
+
+  let n = 0;
+  const run = (
+    dayOffset: number,
+    hour: number,
+    minute: number,
+    data: Omit<Run, "id" | "startsAt" | "messages" | "createdAt"> & { messages?: [string, string][] },
+  ): Run => {
+    const id = `r-${++n}`;
+    const startsAt = romeDayAt(now, dayOffset, hour, minute);
+    return {
+      ...data,
+      id,
+      startsAt: startsAt.toISOString(),
+      createdAt,
+      messages: (data.messages ?? []).map(([authorId, text], i) => ({
+        id: `${id}-m${i}`,
+        authorId,
+        text,
+        at: new Date(now.getTime() - (10 - i) * 3600_000).toISOString(),
+      })),
+    };
+  };
+
+  // Il prossimo sabato/domenica rispetto a oggi (a Milano).
+  const today = romeDayAt(now, 0, 12).getUTCDay();
+  const toSunday = (7 - today) % 7 || 7;
+  const toSaturday = toSunday - 1 || 7;
+
+  const runs: Run[] = [
+    run(toSunday, 8, 0, {
+      title: "Lungo 28 km sull'alzaia del Naviglio Grande",
+      type: "lungo",
+      meetingPoint: "darsena",
+      distanceKm: 28,
+      paceMin: 320,
+      paceMax: 340,
+      maxParticipants: 12,
+      organizerId: "u-marco",
+      participants: ["u-marco", "u-giulia", "u-fede"],
+      description: "Andata verso Abbiategrasso e ritorno. Rifornimento al km 14 (portate un gel). Ritmo costante, nessuno resta indietro.",
+      messages: [
+        ["u-marco", "Ritrovo alle 7:50 davanti alla Darsena, lato piazza XXIV Maggio."],
+        ["u-giulia", "Ci sono! Porto acqua in più per il ritorno."],
+      ],
+    }),
+    run(toSunday, 8, 30, {
+      title: "Lungo tranquillo Martesana 22 km",
+      type: "lungo",
+      meetingPoint: "martesana",
+      distanceKm: 22,
+      paceMin: 345,
+      paceMax: 375,
+      maxParticipants: 10,
+      organizerId: "u-davide",
+      participants: ["u-davide", "u-chiara"],
+      description: "Fino a Cernusco e ritorno. Ritmo chiacchierato, perfetto per chi prepara la prima maratona.",
+    }),
+    run(toSunday, 9, 0, {
+      title: "Giri dell'Idroscalo – 3 × 6,2 km",
+      type: "medio",
+      meetingPoint: "idroscalo",
+      distanceKm: 18.6,
+      paceMin: 285,
+      paceMax: 300,
+      maxParticipants: 8,
+      organizerId: "u-elena",
+      participants: ["u-elena"],
+      description: "Primo giro di riscaldamento, poi due giri a ritmo maratona.",
+    }),
+    run(toSaturday, 9, 0, {
+      title: "Easy 10 km a Parco Nord",
+      type: "easy",
+      meetingPoint: "parco-nord",
+      distanceKm: 10,
+      paceMin: 360,
+      paceMax: 390,
+      maxParticipants: 15,
+      organizerId: "u-anna",
+      participants: ["u-anna", "u-paolo", "u-sara"],
+      description: "Giro sullo sterrato, caffè alla fine.",
+    }),
+    run(toSaturday, 8, 0, {
+      title: "Uscita facile Parco Sempione + allunghi",
+      type: "easy",
+      meetingPoint: "arco-pace",
+      distanceKm: 8,
+      paceMin: 330,
+      paceMax: 350,
+      maxParticipants: 12,
+      organizerId: "u-giulia",
+      participants: ["u-giulia", "u-elena"],
+    }),
+    run(1, 19, 0, {
+      title: "Ripetute in salita al Monte Stella",
+      type: "ripetute",
+      meetingPoint: "monte-stella",
+      distanceKm: 10,
+      paceMin: 250,
+      paceMax: 280,
+      maxParticipants: 8,
+      organizerId: "u-luca",
+      participants: ["u-luca", "u-fede", "u-marco"],
+      description: "2 km di riscaldamento, 8 × 300 m in salita con recupero in discesa, defaticamento.",
+    }),
+    run(1, 18, 45, {
+      title: "Easy dopo il lavoro – Biblioteca degli Alberi",
+      type: "easy",
+      meetingPoint: "biblioteca-alberi",
+      distanceKm: 7,
+      paceMin: 345,
+      paceMax: 370,
+      maxParticipants: 10,
+      organizerId: "u-chiara",
+      participants: ["u-chiara", "u-sara"],
+      description: "Zona ben illuminata, ritmo tranquillo. Ideale anche per chi ha appena iniziato.",
+    }),
+    run(2, 7, 0, {
+      title: "Alba al Forlanini",
+      type: "easy",
+      meetingPoint: "forlanini",
+      distanceKm: 9,
+      paceMin: 340,
+      paceMax: 365,
+      maxParticipants: 8,
+      organizerId: "u-chiara",
+      participants: ["u-chiara"],
+    }),
+    run(3, 19, 30, {
+      title: "Ripetute in pista – 6 × 1000",
+      type: "ripetute",
+      meetingPoint: "arena",
+      distanceKm: 11,
+      paceMin: 255,
+      paceMax: 285,
+      maxParticipants: 10,
+      organizerId: "u-fede",
+      participants: ["u-fede", "u-luca", "u-elena"],
+      description: "1000 m a ritmo 10 km con recupero di 2 minuti. Verificate di avere accesso alla pista.",
+    }),
+    run(3, 13, 0, {
+      title: "Corsa in pausa pranzo – Parco Ravizza",
+      type: "easy",
+      meetingPoint: "ravizza",
+      distanceKm: 6,
+      paceMin: 330,
+      paceMax: 360,
+      maxParticipants: 6,
+      organizerId: "u-elena",
+      participants: ["u-elena", "u-giulia", "u-marco", "u-chiara", "u-davide", "u-fede"],
+    }),
+    run(4, 19, 0, {
+      title: "Medio 12 km al Parco Lambro",
+      type: "medio",
+      meetingPoint: "parco-lambro",
+      distanceKm: 12,
+      paceMin: 300,
+      paceMax: 320,
+      maxParticipants: 10,
+      organizerId: "u-davide",
+      participants: ["u-davide", "u-giulia"],
+      description: "3 km facili, 8 km a ritmo maratona, 1 km facile.",
+    }),
+    run(toSunday + 7, 8, 0, {
+      title: "Lungo 32 km – Parco delle Cave e Boscoincittà",
+      type: "lungo",
+      meetingPoint: "parco-cave",
+      distanceKm: 32,
+      paceMin: 315,
+      paceMax: 335,
+      maxParticipants: 10,
+      organizerId: "u-fede",
+      participants: ["u-fede"],
+      description: "Il lungo più lungo del blocco. Percorso nel verde, giro da 8 km da ripetere 4 volte (punto acqua alla partenza).",
+    }),
+  ];
+
+  return { runners, runs };
+}
