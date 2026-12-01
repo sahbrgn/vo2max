@@ -2,51 +2,68 @@
 
 import Link from "next/link";
 import { formatKm } from "../lib/geo";
-import { distanceFromHome, isFull, paceFit } from "../lib/match";
+import { distanceFromHome, paceFit } from "../lib/match";
 import { getMeetingPoint } from "../lib/milano";
-import { formatPaceRange } from "../lib/pace";
+import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
 import { RUN_TYPE_LABEL, type Run, type Runner } from "../lib/types";
 import { FitBadge } from "./FitBadge";
+import { Icon } from "./Icon";
+import { JoinButton } from "./JoinButton";
 
-export function RunCard({ run, me }: { run: Run; me: Runner | null }) {
+/** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
+export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
   const mp = getMeetingPoint(run.meetingPoint);
   const fit = me ? paceFit(me, run) : null;
   const dist = me ? distanceFromHome(me, run) : null;
-  const joined = me ? run.participants.includes(me.id) : false;
-  const spots = run.maxParticipants - run.participants.length;
+  const free = run.maxParticipants - run.participants.length;
+  const city = mp && mp.city !== "Milano" && !mp.name.includes(mp.city) ? ` (${mp.city})` : "";
 
   return (
-    <Link href={`/uscite/${run.id}`} className="card run-card">
-      <div className="run-when">
-        <span className="run-day">{formatDayShort(run.startsAt)}</span>
-        <span className="run-time">{formatTime(run.startsAt)}</span>
+    <article className="card run-card">
+      <div className="when">
+        <strong>
+          <Icon name="cal" size={18} />
+          {showDay ? `${formatDayShort(run.startsAt)} · ` : ""}
+          {formatTime(run.startsAt)}
+        </strong>
+        {fit ? (
+          <FitBadge fit={fit} />
+        ) : (
+          <span className="badge">
+            <i className={`type-dot t-${run.type}`} />
+            {RUN_TYPE_LABEL[run.type]}
+          </span>
+        )}
       </div>
-      <div className="run-body">
-        <div className="run-tags">
-          <span className={`tag tag-${run.type}`}>{RUN_TYPE_LABEL[run.type]}</span>
-          {fit && <FitBadge fit={fit} />}
-          {joined && <span className="tag tag-joined">Iscritto</span>}
+      <h3>
+        <Link href={`/uscite/${run.id}`}>{run.title}</Link>
+      </h3>
+      <p className="place">
+        <Icon name="pin" size={16} />
+        {mp?.name ?? run.meetingPoint}
+        {city}
+        {dist != null && ` · ${formatKm(dist)} da casa`}
+      </p>
+      <div className="stats3">
+        <div className="stat">
+          <span>Distanza</span>
+          <b>{String(run.distanceKm).replace(".", ",")} km</b>
         </div>
-        <h3>{run.title}</h3>
-        <p className="muted">
-          📍 {mp?.name ?? run.meetingPoint}
-          {mp && mp.city !== "Milano" && !mp.name.includes(mp.city) && <> ({mp.city})</>}
-          {dist != null && <> · {formatKm(dist)} da casa</>}
-        </p>
-        <div className="run-stats">
-          <span>
-            <strong>{String(run.distanceKm).replace(".", ",")}</strong> km
-          </span>
-          <span>
-            <strong>{formatPaceRange(run.paceMin, run.paceMax)}</strong>
-          </span>
-          <span className={isFull(run) ? "full" : ""}>
-            {run.participants.length}/{run.maxParticipants}
-            {isFull(run) ? " · completo" : spots <= 2 ? ` · ${spots === 1 ? "ultimo posto" : "ultimi posti"}` : ""}
-          </span>
+        <div className="stat">
+          <span>Ritmo</span>
+          <b>
+            {formatPace(run.paceMin)}–{formatPace(run.paceMax)}
+          </b>
+        </div>
+        <div className="stat">
+          <span>Posti liberi</span>
+          <b className={free <= 2 ? "urgent" : ""}>{free <= 0 ? "Nessuno" : free <= 2 ? `Ultimi ${free}` : free}</b>
         </div>
       </div>
-    </Link>
+      <div className="actions">
+        <JoinButton run={run} />
+      </div>
+    </article>
   );
 }

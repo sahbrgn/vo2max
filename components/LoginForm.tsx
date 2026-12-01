@@ -69,7 +69,7 @@ export function LoginForm({ next = "/", intro }: { next?: string; intro?: string
         />
       </label>
       {err && <p className="error-text">{err}</p>}
-      <button className="btn btn-primary" disabled={busy}>
+      <button className="btn btn-primary btn-lg btn-block" disabled={busy}>
         {busy ? "Invio…" : "Inviami il link"}
       </button>
       <p className="muted small flush">

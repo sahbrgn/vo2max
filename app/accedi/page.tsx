@@ -53,10 +53,10 @@ function Verify() {
 
   return (
     <div className="narrow">
-      <h1>Ci sei quasi 👟</h1>
+      <header className="page-title"><h1>Ci sei quasi 👟</h1></header>
       <div className="card form">
         <p className="flush">Premi il pulsante per entrare in vo2max su questo dispositivo.</p>
-        <button className="btn btn-primary" onClick={confirm} disabled={busy}>
+        <button className="btn btn-primary btn-lg btn-block" onClick={confirm} disabled={busy}>
           {busy ? "Accesso…" : "Accedi"}
         </button>
         {err && (

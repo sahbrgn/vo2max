@@ -4,29 +4,55 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useApp } from "../../components/AppState";
+import { Icon, type IconName } from "../../components/Icon";
 import { PaceInput } from "../../components/PaceInput";
 import { distanceKm, formatKm } from "../../lib/geo";
 import { targetPace } from "../../lib/match";
-import { MEETING_POINTS, getNeighborhood, meetingPointDetail } from "../../lib/milano";
-import { estimatedMinutes, formatDuration } from "../../lib/pace";
-import { fromRomeInputValue, romeDayAt, toRomeInputValue } from "../../lib/time";
+import { MEETING_POINTS, getMeetingPoint, getNeighborhood, meetingPointDetail } from "../../lib/milano";
+import { estimatedMinutes, formatDuration, formatPace } from "../../lib/pace";
+import { TZ, fromRome, romeDayAt, romeParts } from "../../lib/time";
 import { RUN_TYPE_LABEL, type Run, type RunType } from "../../lib/types";
+import { suggestTitle } from "../../lib/ui";
+
+const TYPES: { type: RunType; icon: IconName; hint: string; km: number }[] = [
+  { type: "easy", icon: "leaf", hint: "Ritmo tranquillo, si chiacchiera", km: 8 },
+  { type: "lungo", icon: "route", hint: "La distanza lunga, di solito nel weekend", km: 20 },
+  { type: "medio", icon: "gauge", hint: "Un tratto al ritmo della gara", km: 12 },
+  { type: "ripetute", icon: "repeat", hint: "Tratti veloci con recupero", km: 10 },
+];
+const TIMES = ["07:00", "08:00", "09:00", "13:00", "18:30", "19:00", "19:30"];
+const STEPS = ["Che allenamento?", "Quando?", "Dove vi trovate?", "Distanza e ritmo", "Controlla e pubblica"];
 
 export default function NewRunPage() {
   const { me, call, loading } = useApp();
   const router = useRouter();
 
-  const [type, setType] = useState<RunType>("easy");
-  const [title, setTitle] = useState("");
-  const [when, setWhen] = useState(() => toRomeInputValue(romeDayAt(new Date(), 1, 19, 0)));
+  const [step, setStep] = useState(0);
+  const [type, setType] = useState<RunType | null>(null);
+  const [dayOffset, setDayOffset] = useState<number | null>(null);
+  const [time, setTime] = useState<string>("");
   const [meetingPoint, setMeetingPoint] = useState("");
-  const [distance, setDistance] = useState("10");
+  const [km, setKm] = useState(10);
   const [paceMin, setPaceMin] = useState<number | null>(null);
   const [paceMax, setPaceMax] = useState<number | null>(null);
-  const [maxParticipants, setMaxParticipants] = useState("10");
+  const [maxParticipants, setMaxParticipants] = useState(10);
+  const [title, setTitle] = useState("");
+  const [titleEdited, setTitleEdited] = useState(false);
   const [description, setDescription] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const now = new Date();
+  const days = useMemo(
+    () =>
+      Array.from({ length: 8 }, (_, i) => {
+        const d = romeDayAt(new Date(), i, 12);
+        const label =
+          i === 0 ? "Oggi" : i === 1 ? "Domani" : d.toLocaleDateString("it-IT", { timeZone: TZ, weekday: "short", day: "numeric" });
+        return { i, label: label.charAt(0).toUpperCase() + label.slice(1) };
+      }),
+    [],
+  );
 
   const home = me ? getNeighborhood(me.neighborhood) : undefined;
   const points = useMemo(
@@ -37,40 +63,66 @@ export default function NewRunPage() {
     [home],
   );
 
+  const startsAt = useMemo(() => {
+    if (dayOffset == null || !/^\d{2}:\d{2}$/.test(time)) return null;
+    const base = romeParts(romeDayAt(new Date(), dayOffset, 12));
+    const [h, m] = time.split(":").map(Number);
+    return fromRome(base.year, base.month, base.day, h, m);
+  }, [dayOffset, time]);
+
   if (loading) return <p className="muted">Caricamento…</p>;
   if (!me)
     return (
-      <div className="empty card">
-        <p>Per organizzare un&apos;uscita accedi e crea il tuo profilo.</p>
-        <Link href="/profilo?next=%2Fnuova" className="btn btn-primary">
-          Accedi
-        </Link>
-      </div>
+      <>
+        <header className="page-title">
+          <h1>Organizza un&apos;uscita</h1>
+          <p>Scegli giorno, ritrovo e ritmo: gli altri runner si iscrivono con un tocco.</p>
+        </header>
+        <div className="card empty">
+          <p className="flush">Per organizzare un&apos;uscita accedi e crea il tuo profilo.</p>
+          <Link href="/profilo?next=%2Fnuova" className="btn btn-primary btn-lg btn-block">
+            Accedi
+          </Link>
+          <Link href="/" className="btn btn-ghost btn-block">
+            Torna alle uscite
+          </Link>
+        </div>
+      </>
     );
 
-  function suggestPace() {
-    const p = targetPace(me!, type);
+  function chooseType(t: RunType) {
+    setType(t);
+    const p = targetPace(me!, t);
     setPaceMin(p - 10);
     setPaceMax(p + 10);
+    setKm(TYPES.find((x) => x.type === t)!.km);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  const autoTitle = type && meetingPoint ? suggestTitle(type, km, meetingPoint) : "";
+  const shownTitle = titleEdited ? title : autoTitle;
+  const pastTime = startsAt != null && startsAt < now;
+
+  const canNext = [
+    !!type,
+    !!startsAt && !pastTime,
+    !!meetingPoint,
+    km >= 1 && paceMin != null && paceMax != null && paceMin <= paceMax,
+    shownTitle.trim().length >= 3,
+  ][step];
+
+  async function publish() {
     setErr(null);
-    const startsAt = fromRomeInputValue(when);
-    if (!startsAt) return setErr("Data e ora non valide.");
-    if (paceMin == null || paceMax == null) return setErr("Inserisci la fascia di ritmo del gruppo.");
     setBusy(true);
     try {
       const run = await call<Run>("/api/runs", {
-        title,
+        title: shownTitle,
         type,
-        startsAt: startsAt.toISOString(),
+        startsAt: startsAt!.toISOString(),
         meetingPoint,
-        distanceKm: Number(distance.replace(",", ".")),
+        distanceKm: km,
         paceMin,
         paceMax,
-        maxParticipants: Number(maxParticipants),
+        maxParticipants,
         description,
       });
       router.push(`/uscite/${run.id}`);
@@ -80,110 +132,232 @@ export default function NewRunPage() {
     }
   }
 
-  const dist = Number(distance.replace(",", "."));
-  const est = paceMin && paceMax && dist > 0 ? estimatedMinutes(dist, paceMin, paceMax) : null;
+  const mp = getMeetingPoint(meetingPoint);
+  const whenLabel = startsAt
+    ? startsAt.toLocaleString("it-IT", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+    : "";
 
   return (
-    <div className="narrow">
-      <h1>Organizza un&apos;uscita</h1>
-      <p className="muted">Una fascia di ritmo chiara è la cosa più importante: così si iscrive chi sta davvero con il gruppo.</p>
+    <>
+      <div className="topbar">
+        <button className="icon-btn" aria-label={step ? "Passo precedente" : "Esci"} onClick={() => (step ? setStep(step - 1) : router.push("/"))}>
+          <Icon name={step ? "back" : "close"} />
+        </button>
+        <span className="muted small">Organizza un&apos;uscita</span>
+        <span style={{ width: 44 }} />
+      </div>
 
-      <form onSubmit={submit} className="form card">
-        <div className="field">
-          <span>Tipo</span>
-          <div className="chips">
-            {(Object.keys(RUN_TYPE_LABEL) as RunType[]).map((t) => (
-              <button type="button" key={t} className={`chip ${type === t ? "on" : ""}`} onClick={() => setType(t)}>
-                {RUN_TYPE_LABEL[t]}
+      <header className="wizard-head">
+        <div className="progress" aria-hidden>
+          {STEPS.map((_, i) => (
+            <span key={i} className={i <= step ? "done" : ""} />
+          ))}
+        </div>
+        <div className="step-label">
+          Passo {step + 1} di {STEPS.length}
+        </div>
+        <h1 style={{ marginTop: 4 }}>{STEPS[step]}</h1>
+      </header>
+
+      {step === 0 && (
+        <div className="options">
+          {TYPES.map((t) => (
+            <button key={t.type} className={`option ${type === t.type ? "on" : ""}`} onClick={() => chooseType(t.type)} aria-pressed={type === t.type}>
+              <span className="option-ico">
+                <Icon name={t.icon} />
+              </span>
+              <span>
+                <b>{RUN_TYPE_LABEL[t.type]}</b>
+                <small>{t.hint}</small>
+              </span>
+              <span className="tick">{type === t.type && <Icon name="check" size={16} stroke={3} />}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="form">
+          <div className="field">
+            <span>Giorno</span>
+            <div className="chips wrap">
+              {days.map((d) => (
+                <button key={d.i} className={`chip ${dayOffset === d.i ? "on" : ""}`} onClick={() => setDayOffset(d.i)} aria-pressed={dayOffset === d.i}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Ora di partenza</span>
+            <div className="chips wrap">
+              {TIMES.map((t) => (
+                <button key={t} className={`chip ${time === t ? "on" : ""}`} onClick={() => setTime(t)} aria-pressed={time === t}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            <label className="field" style={{ marginTop: 6 }}>
+              <small>Oppure scegli un altro orario</small>
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} step={300} />
+            </label>
+          </div>
+          {pastTime && <p className="error-text flush">Questo orario è già passato: scegline uno più tardi.</p>}
+          {startsAt && !pastTime && (
+            <p className="note flush">
+              <Icon name="cal" size={20} /> {whenLabel.charAt(0).toUpperCase() + whenLabel.slice(1)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="form">
+          {[
+            { label: "Milano", list: points.filter((p) => p.mp.city === "Milano") },
+            { label: "Comuni vicini", list: points.filter((p) => p.mp.city !== "Milano") },
+          ].map((g) => (
+            <div key={g.label} className="field">
+              <span>{g.label}</span>
+              <div className="options">
+                {g.list.map(({ mp: p, d }) => (
+                  <button key={p.id} className={`option ${meetingPoint === p.id ? "on" : ""}`} onClick={() => setMeetingPoint(p.id)} aria-pressed={meetingPoint === p.id}>
+                    <span className="option-ico">
+                      <Icon name="pin" />
+                    </span>
+                    <span>
+                      <b>{p.name}</b>
+                      <small>
+                        {[meetingPointDetail(p), home ? `${formatKm(d)} da casa` : ""].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                    <span className="tick">{meetingPoint === p.id && <Icon name="check" size={16} stroke={3} />}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="form">
+          <div className="field">
+            <span>Distanza</span>
+            <div className="stepper">
+              <button onClick={() => setKm(Math.max(1, km - 1))} aria-label="Meno un chilometro">
+                −
               </button>
-            ))}
+              <output>
+                {km} <small>km</small>
+              </output>
+              <button onClick={() => setKm(Math.min(50, km + 1))} aria-label="Più un chilometro">
+                +
+              </button>
+            </div>
+          </div>
+          <div className="field">
+            <span>Ritmo del gruppo</span>
+            <small>Abbiamo messo il tuo ritmo per questo allenamento: cambialo se vuoi.</small>
+            <div className="two-col">
+              <PaceInput label="Più veloce" value={paceMin} onChange={setPaceMin} />
+              <PaceInput label="Più lento" value={paceMax} onChange={setPaceMax} />
+            </div>
+            {paceMin != null && paceMax != null && paceMin > paceMax && (
+              <small className="error-text">Il ritmo più veloce deve avere un tempo più basso.</small>
+            )}
+          </div>
+          <div className="field">
+            <span>Quante persone al massimo?</span>
+            <div className="stepper">
+              <button onClick={() => setMaxParticipants(Math.max(2, maxParticipants - 1))} aria-label="Una persona in meno">
+                −
+              </button>
+              <output>{maxParticipants}</output>
+              <button onClick={() => setMaxParticipants(Math.min(50, maxParticipants + 1))} aria-label="Una persona in più">
+                +
+              </button>
+            </div>
           </div>
         </div>
+      )}
 
-        <label className="field">
-          <span>Titolo</span>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Es. Lungo 25 km sulla Martesana"
-            maxLength={80}
-          />
-        </label>
-
-        <div className="two-col">
-          <label className="field">
-            <span>Quando (ora di Milano)</span>
-            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Distanza</span>
-            <div className="pace-input">
-              <input inputMode="decimal" value={distance} onChange={(e) => setDistance(e.target.value)} />
-              <span className="suffix">km</span>
-            </div>
-          </label>
-        </div>
-
-        <label className="field">
-          <span>Punto di ritrovo</span>
-          <select value={meetingPoint} onChange={(e) => setMeetingPoint(e.target.value)}>
-            <option value="">Scegli…</option>
+      {step === 4 && (
+        <div className="form">
+          <section className="card summary">
             {[
-              { label: "Milano", list: points.filter((p) => p.mp.city === "Milano") },
-              { label: "Comuni vicini", list: points.filter((p) => p.mp.city !== "Milano") },
-            ].map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.list.map(({ mp, d }) => (
-                  <option key={mp.id} value={mp.id}>
-                    {mp.name}
-                    {meetingPointDetail(mp) && ` (${meetingPointDetail(mp)})`}
-                    {home ? ` · ${formatKm(d)}` : ""}
-                  </option>
-                ))}
-              </optgroup>
+              { ico: "bolt" as IconName, t: type ? RUN_TYPE_LABEL[type] : "", s: `${km} km`, go: 0 },
+              { ico: "cal" as IconName, t: whenLabel.charAt(0).toUpperCase() + whenLabel.slice(1), s: "", go: 1 },
+              { ico: "pin" as IconName, t: mp?.name ?? "", s: mp ? meetingPointDetail(mp) : "", go: 2 },
+              {
+                ico: "gauge" as IconName,
+                t: paceMin && paceMax ? `${formatPace(paceMin)}–${formatPace(paceMax)} al km` : "",
+                s: paceMin && paceMax ? `Durata stimata ${formatDuration(estimatedMinutes(km, paceMin, paceMax))} · max ${maxParticipants} persone` : "",
+                go: 3,
+              },
+            ].map((r) => (
+              <div key={r.go} className="summary-row">
+                <span className="option-ico">
+                  <Icon name={r.ico} size={19} />
+                </span>
+                <div>
+                  <b>{r.t}</b>
+                  {r.s && <small>{r.s}</small>}
+                </div>
+                <button className="btn-link" onClick={() => setStep(r.go)}>
+                  Modifica
+                </button>
+              </div>
             ))}
-          </select>
-          {meetingPoint && <small>{MEETING_POINTS.find((m) => m.id === meetingPoint)?.notes}</small>}
-        </label>
-
-        <div className="two-col">
-          <PaceInput label="Ritmo più veloce" value={paceMin} onChange={setPaceMin} />
-          <PaceInput label="Ritmo più lento" value={paceMax} onChange={setPaceMax} />
+          </section>
+          <label className="field">
+            <span>Titolo</span>
+            <input
+              value={shownTitle}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setTitleEdited(true);
+              }}
+              maxLength={80}
+            />
+          </label>
+          <label className="field">
+            <span>Note per il gruppo (facoltative)</span>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Percorso, rifornimenti, programma dell'allenamento…"
+              maxLength={600}
+            />
+          </label>
         </div>
-        <p className="small">
-          <button type="button" className="btn-link" onClick={suggestPace}>
-            Usa il mio ritmo per un&apos;uscita di tipo «{RUN_TYPE_LABEL[type].toLowerCase()}»
-          </button>
-          {est != null && <span className="muted"> · durata stimata {formatDuration(est)}</span>}
-        </p>
+      )}
 
-        <label className="field">
-          <span>Numero massimo di partecipanti</span>
-          <input
-            type="number"
-            min={2}
-            max={50}
-            value={maxParticipants}
-            onChange={(e) => setMaxParticipants(e.target.value)}
-          />
-        </label>
-
-        <label className="field">
-          <span>Dettagli (facoltativo)</span>
-          <textarea
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Percorso, rifornimenti, programma dell'allenamento…"
-            maxLength={600}
-          />
-        </label>
-
-        {err && <p className="error-text">{err}</p>}
-        <button className="btn btn-primary" disabled={busy}>
-          Pubblica uscita
-        </button>
-      </form>
-    </div>
+      <div className="cta-space" />
+      <div className="cta-bar">
+        {err && (
+          <p className="error-text small" role="alert" style={{ textAlign: "center" }}>
+            {err}
+          </p>
+        )}
+        <div className="cta-row">
+          {step > 0 && (
+            <button className="btn btn-lg secondary" onClick={() => setStep(step - 1)}>
+              Indietro
+            </button>
+          )}
+          {step < STEPS.length - 1 ? (
+            <button className="btn btn-primary btn-lg" disabled={!canNext} onClick={() => setStep(step + 1)}>
+              Avanti <Icon name="next" size={20} />
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-lg" disabled={!canNext || busy} onClick={publish}>
+              {busy ? "Pubblico…" : "Pubblica l'uscita"}
+            </button>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

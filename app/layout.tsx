@@ -1,16 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppStateProvider } from "../components/AppState";
-import { NavProfile } from "../components/NavProfile";
+import { BottomNav } from "../components/BottomNav";
 import { ServiceWorker } from "../components/ServiceWorker";
+import { THEME_SCRIPT } from "../components/theme";
 
 export const metadata: Metadata = {
   title: "vo2max · Corri insieme a Milano",
-  description: "Trova runner con il tuo ritmo e uscite di gruppo vicino a casa. Prototipo su Milano.",
+  description: "Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.",
   applicationName: "vo2max",
-  appleWebApp: { capable: true, title: "vo2max", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "vo2max", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 
@@ -18,39 +18,22 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#171e1c" },
-  ],
+  themeColor: "#0b0b0e",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="it">
+    <html lang="it" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
+        <div className="app-glow" aria-hidden />
         <AppStateProvider>
-          <header className="topbar">
-            <div className="topbar-inner">
-              <Link href="/" className="brand">
-                vo2<span>max</span> <small>Milano</small>
-              </Link>
-              <nav>
-                <Link href="/">Uscite</Link>
-                <Link href="/mappa">Mappa</Link>
-                <Link href="/nuova" className="nav-cta">
-                  + Organizza
-                </Link>
-                <NavProfile />
-              </nav>
-            </div>
-          </header>
-          <main className="container">{children}</main>
-          <footer className="footer container">
-            <Link href="/privacy">Privacy</Link> · <Link href="/elimina-account">Elimina account</Link> · mappe ©
-            OpenStreetMap
-          </footer>
-          <ServiceWorker />
+          <main className="page">{children}</main>
+          <BottomNav />
         </AppStateProvider>
+        <ServiceWorker />
       </body>
     </html>
   );

@@ -11,7 +11,7 @@ const UPDATED = "1 dicembre 2026";
 export default function PrivacyPage() {
   return (
     <article className="narrow prose">
-      <h1>Informativa privacy</h1>
+      <header className="page-title"><h1>Informativa privacy</h1></header>
       <p className="muted">Ultimo aggiornamento: {UPDATED}</p>
 
       <h2>Chi tratta i tuoi dati</h2>
