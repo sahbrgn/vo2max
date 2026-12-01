@@ -125,3 +125,10 @@ describe("dati di esempio e consigli", () => {
     }
   });
 });
+
+describe("runner dimostrativi", () => {
+  it("l'elenco usato dal selettore coincide con i dati di esempio", async () => {
+    const { DEMO_RUNNER_IDS } = await import("../lib/demo");
+    expect(buildSeed(NOW).runners.map((r) => r.id)).toEqual(DEMO_RUNNER_IDS);
+  });
+});

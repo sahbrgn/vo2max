@@ -774,3 +774,37 @@ input[aria-invalid="true"] {
   font-size: 0.875rem;
   line-height: 1.4;
 }
+
+.flush {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.account {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account p {
+  margin: 0;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer a {
+  color: inherit;
+}
+
+.prose h2 {
+  margin-top: 1.5rem;
+}
+
+.prose li {
+  margin-bottom: 4px;
+}

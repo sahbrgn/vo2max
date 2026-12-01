@@ -50,12 +50,12 @@ export default function RunPage() {
   }
 
   const join = (action: "join" | "leave") =>
-    act(() => call<Run>(`/api/runs/${run.id}/join`, { runnerId: me!.id, action }));
+    act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
 
   const cancel = () => {
     if (!confirm("Annullare l'uscita? I partecipanti non la vedranno più.")) return;
     act(async () => {
-      await call(`/api/runs/${run.id}`, { runnerId: me!.id }, "DELETE");
+      await call(`/api/runs/${run.id}`, {}, "DELETE");
       router.push("/");
     });
   };
@@ -64,7 +64,7 @@ export default function RunPage() {
     e.preventDefault();
     if (!text.trim()) return;
     act(async () => {
-      await call(`/api/runs/${run.id}/messages`, { runnerId: me!.id, text });
+      await call(`/api/runs/${run.id}/messages`, { text });
       setText("");
     });
   };
@@ -135,8 +135,8 @@ export default function RunPage() {
         {past ? (
           <p className="muted">Questa uscita è già partita.</p>
         ) : !me ? (
-          <Link href="/profilo" className="btn btn-primary">
-            Crea il profilo per iscriverti
+          <Link href={`/profilo?next=${encodeURIComponent(`/uscite/${run.id}`)}`} className="btn btn-primary">
+            Accedi per partecipare
           </Link>
         ) : isOrganizer ? (
           <>

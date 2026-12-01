@@ -1,7 +1,8 @@
 # Pubblicare vo2max online
 
 Alla fine avrai un link (tipo `https://vo2max.vercel.app`) che si apre da qualsiasi telefono e si può installare sulla schermata Home.
-Servono due account gratuiti: **Supabase** (il database) e **Vercel** (che fa girare l'app). Tempo stimato: 20–30 minuti.
+Servono tre account gratuiti: **Supabase** (il database), **Resend** (le email di accesso) e **Vercel** (che fa girare l'app).
+Tempo stimato: 30–40 minuti. Per il Play Store, dopo questa guida, segui [PLAY-STORE.md](PLAY-STORE.md).
 
 ---
 
@@ -42,7 +43,21 @@ Il comando si può rieseguire: con `--seed` rinfresca le uscite dimostrative con
 
 **Opzione B, senza computer**: in Supabase apri **SQL Editor**, incolla il contenuto di [`db/schema.sql`](../db/schema.sql) e premi **Run**. L'app partirà vuota, senza dati di esempio.
 
-## 3. Pubblica su Vercel
+Quando una nuova versione dell'app aggiunge tabelle, ripeti questo passo: lo schema si può rieseguire senza perdere dati.
+
+## 3. Configura l'invio delle email (Resend)
+
+Il login avviene con un link via email, quindi l'app deve poter inviare email.
+
+1. Registrati su [resend.com](https://resend.com).
+2. **API Keys → Create API Key** (permesso *Sending access*). Copia la chiave (inizia con `re_`): è la tua
+   **`RESEND_API_KEY`**. Anche questa è come una password.
+3. **Domains → Add Domain**: aggiungi il tuo dominio (es. `vo2max.it`) e inserisci presso il tuo registrar i record DNS
+   che Resend ti indica. Finché il dominio non è verificato, Resend consegna le email **solo al tuo indirizzo**:
+   va bene per provare, non per far entrare altre persone.
+4. Il mittente sarà, per esempio, `vo2max <accesso@vo2max.it>`: è la tua **`EMAIL_FROM`**.
+
+## 4. Pubblica su Vercel
 
 1. Il codice deve essere sul branch principale (`main`) del repository GitHub. Se è su un altro branch, unisci prima le modifiche in `main` (con una pull request).
 2. Vai su [vercel.com](https://vercel.com), registrati con GitHub e premi **Add New → Project**.
@@ -51,12 +66,17 @@ Il comando si può rieseguire: con `--seed` rinfresca le uscite dimostrative con
    | Nome | Valore |
    |---|---|
    | `DATABASE_URL` | la stringa del punto 1 |
+   | `RESEND_API_KEY` | la chiave del punto 3 |
+   | `EMAIL_FROM` | il mittente del punto 3 |
+   | `APP_URL` | l'indirizzo dell'app, es. `https://vo2max.vercel.app` (puoi aggiungerlo dopo il primo deploy) |
+   | `NEXT_PUBLIC_PRIVACY_OWNER` | il tuo nome (o della tua associazione/azienda), mostrato nell'informativa privacy |
+   | `NEXT_PUBLIC_PRIVACY_EMAIL` | l'email a cui gli utenti possono scrivere per la privacy |
    | `NEXT_PUBLIC_DEMO_PROFILES` | `on` *(facoltativo: mostra i runner di esempio nella pagina Profilo, utile per le demo)* |
 5. Premi **Deploy**. Dopo un paio di minuti ricevi il link.
 
 Da qui in poi, ogni modifica che arriva su `main` viene pubblicata in automatico.
 
-## 4. Installa l'app sul telefono
+## 5. Installa l'app sul telefono
 
 - **iPhone (Safari)**: apri il link → tasto **Condividi** → **Aggiungi alla schermata Home**.
 - **Android (Chrome)**: apri il link → menu **⋮** → **Installa app** (oppure *Aggiungi a schermata Home*).
@@ -67,13 +87,8 @@ L'app si apre a schermo intero con la sua icona, come un'app vera.
 
 ## Prima di condividere il link con molte persone
 
-Il prototipo **non ha ancora un login**: il profilo è legato al browser. Va bene per una prova con amici o con un club,
-ma tecnicamente chi conosce il funzionamento delle API potrebbe agire a nome di un altro runner.
-Prima di un lancio pubblico vanno aggiunti:
-
-- **login** (email con link magico oppure "Accedi con Strava");
-- **moderazione** e la possibilità di segnalare utenti;
-- **informativa privacy** (GDPR): si raccolgono nomi, zona e abitudini di allenamento.
+- Completa e fai rileggere l'**informativa privacy** (`/privacy`): è un modello da adattare, non una consulenza legale.
+- Manca ancora la **moderazione**: segnalare o bloccare un utente, rimuovere messaggi.
 
 ## Problemi comuni
 
@@ -83,3 +98,6 @@ Prima di un lancio pubblico vanno aggiunti:
 | `password authentication failed` | Password errata nella stringa, o con caratteri speciali. |
 | `relation "runners" does not exist` | Le tabelle non sono state create: ripeti il passo 2. |
 | Errori di connessione con porta 5432 | Stai usando la connessione diretta: usa il *Transaction pooler* (porta 6543). |
+| "L'invio delle email non è configurato" | Manca `RESEND_API_KEY` su Vercel. |
+| L'email di accesso non arriva | Dominio non ancora verificato su Resend (arrivano solo al tuo indirizzo), oppure è finita nello spam. |
+| Il link nell'email porta a un indirizzo sbagliato | Imposta `APP_URL` con l'indirizzo pubblico dell'app. |

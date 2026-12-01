@@ -54,3 +54,35 @@ alter table runners enable row level security;
 alter table runs enable row level security;
 alter table run_participants enable row level security;
 alter table messages enable row level security;
+
+-- Accesso con link via email ----------------------------------------------
+
+create table if not exists accounts (
+  id         text primary key,
+  email      text not null unique,
+  runner_id  text unique references runners (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sessions (
+  token_hash text primary key,
+  account_id text references accounts (id) on delete cascade,
+  -- Solo per le sessioni dimostrative con un runner di esempio.
+  runner_id  text references runners (id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists login_tokens (
+  token_hash text primary key,
+  email      text not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  used_at    timestamptz
+);
+
+create index if not exists login_tokens_email_idx on login_tokens (email, created_at);
+
+alter table accounts enable row level security;
+alter table sessions enable row level security;
+alter table login_tokens enable row level security;

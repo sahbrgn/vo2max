@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppStateProvider } from "../components/AppState";
 import { NavProfile } from "../components/NavProfile";
+import { ServiceWorker } from "../components/ServiceWorker";
 
 export const metadata: Metadata = {
   title: "vo2max · Corri insieme a Milano",
@@ -45,8 +46,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </header>
           <main className="container">{children}</main>
           <footer className="footer container">
-            Prototipo · dati dimostrativi · mappe © OpenStreetMap
+            <Link href="/privacy">Privacy</Link> · <Link href="/elimina-account">Elimina account</Link> · mappe ©
+            OpenStreetMap
           </footer>
+          <ServiceWorker />
         </AppStateProvider>
       </body>
     </html>

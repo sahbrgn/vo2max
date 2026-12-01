@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import type { Db, Message, Run, Runner, RunType } from "../types";
 import type { RunInput, RunnerInput } from "../validate";
-import { ERR, newId, ok, runnerFields, type Store, type StoreResult } from "./types";
+import { ERR, newId, ok, runnerFields, type Account, type SessionInfo, type Store, type StoreResult } from "./types";
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 type Row = Record<string, unknown>;
@@ -40,6 +40,13 @@ function toRun(r: Row, participants: string[], messages: Message[]): Run {
     messages,
   };
 }
+
+const toAccount = (a: Row): Account => ({
+  id: String(a.id),
+  email: String(a.email),
+  runnerId: opt(a.runnerId),
+  createdAt: iso(a.createdAt),
+});
 
 const toMessage = (m: Row): Message => ({
   id: String(m.id),
@@ -98,14 +105,22 @@ export class PostgresStore implements Store {
     return { runners: runners.map(toRunner), runs: await this.runsWithDetails(this.sql, runs) };
   }
 
-  async saveRunner(id: string | undefined, raw: RunnerInput): Promise<Runner> {
+  async getRunner(id: string): Promise<Runner | null> {
+    const [row] = await this.sql`select * from runners where id = ${id}`;
+    return row ? toRunner(row) : null;
+  }
+
+  async saveRunner(id: string | undefined, raw: RunnerInput, accountId?: string): Promise<Runner> {
     const input = runnerFields(raw);
     if (id) {
       const [row] = await this.sql`update runners set ${this.sql(input)} where id = ${id} returning *`;
       if (row) return toRunner(row);
     }
-    const [row] = await this.sql`insert into runners ${this.sql({ id: newId("u"), ...input })} returning *`;
-    return toRunner(row);
+    return this.sql.begin(async (tx) => {
+      const [row] = await tx`insert into runners ${tx({ id: newId("u"), ...input })} returning *`;
+      if (accountId) await tx`update accounts set runner_id = ${row.id} where id = ${accountId}`;
+      return toRunner(row);
+    }) as Promise<Runner>;
   }
 
   async createRun(organizerId: string, input: RunInput): Promise<StoreResult<Run>> {
@@ -190,6 +205,79 @@ export class PostgresStore implements Store {
         }
       }
     });
+  }
+
+  // --- Accesso ---
+
+  async createLoginToken(email: string, tokenHash: string, expiresAt: Date, minIntervalMs: number) {
+    return this.sql.begin(async (tx) => {
+      // Serializza le richieste per la stessa email, così il limite di frequenza regge anche in parallelo.
+      await tx`select pg_advisory_xact_lock(hashtext(${email}))`;
+      await tx`delete from login_tokens where expires_at < now() - interval '1 day'`;
+      const [recent] = await tx`
+        select 1 from login_tokens
+        where email = ${email} and created_at > now() - make_interval(secs => ${minIntervalMs / 1000})`;
+      if (recent) return false;
+      await tx`insert into login_tokens ${tx({ tokenHash, email, expiresAt })}`;
+      return true;
+    }) as Promise<boolean>;
+  }
+
+  async consumeLoginToken(tokenHash: string) {
+    const [row] = await this.sql`
+      update login_tokens set used_at = now()
+      where token_hash = ${tokenHash} and used_at is null and expires_at > now()
+      returning email`;
+    return row ? String(row.email) : null;
+  }
+
+  async getOrCreateAccount(email: string): Promise<Account> {
+    const [row] = await this.sql`
+      insert into accounts ${this.sql({ id: newId("a"), email })}
+      on conflict (email) do update set email = excluded.email
+      returning *`;
+    return toAccount(row);
+  }
+
+  async createSession(tokenHash: string, who: { accountId?: string; runnerId?: string }, expiresAt: Date) {
+    await this.sql`delete from sessions where expires_at < now()`;
+    await this.sql`insert into sessions ${this.sql({ tokenHash, accountId: who.accountId, runnerId: who.runnerId, expiresAt })}`;
+  }
+
+  async getSession(tokenHash: string): Promise<SessionInfo | null> {
+    const [row] = await this.sql`
+      select s.account_id, s.runner_id as session_runner_id,
+             a.id as a_id, a.email as a_email, a.runner_id as a_runner_id, a.created_at as a_created_at
+      from sessions s left join accounts a on a.id = s.account_id
+      where s.token_hash = ${tokenHash} and s.expires_at > now()`;
+    if (!row) return null;
+    if (row.accountId && !row.aId) return null;
+    const account = row.aId
+      ? toAccount({ id: row.aId, email: row.aEmail, runnerId: row.aRunnerId, createdAt: row.aCreatedAt })
+      : null;
+    return { account, runnerId: account ? (account.runnerId ?? null) : opt(row.sessionRunnerId) ?? null };
+  }
+
+  async deleteSession(tokenHash: string) {
+    await this.sql`delete from sessions where token_hash = ${tokenHash}`;
+  }
+
+  async deleteAccount(accountId: string) {
+    await this.sql.begin(async (tx) => {
+      const [account] = await tx`delete from accounts where id = ${accountId} returning email, runner_id`;
+      if (!account) return;
+      // Le sessioni dell'account se ne vanno con lui (cascade); il profilo porta con sé
+      // uscite organizzate, iscrizioni e messaggi.
+      if (account.runnerId) await tx`delete from runners where id = ${account.runnerId}`;
+      await tx`delete from login_tokens where email = ${account.email}`;
+    });
+  }
+
+  async isDemoRunner(runnerId: string) {
+    const [row] = await this.sql`
+      select 1 from runners r
+      where r.id = ${runnerId} and not exists (select 1 from accounts a where a.runner_id = r.id)`;
+    return !!row;
   }
 
   async close(): Promise<void> {

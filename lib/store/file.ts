@@ -2,7 +2,28 @@ import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "../seed";
 import type { Db, Run, Runner } from "../types";
-import { ERR, newId, ok, runnerFields, type Store } from "./types";
+import { ERR, newId, ok, runnerFields, type Account, type SessionInfo, type Store } from "./types";
+
+interface SessionRow {
+  tokenHash: string;
+  accountId?: string;
+  runnerId?: string;
+  expiresAt: string;
+}
+
+interface TokenRow {
+  tokenHash: string;
+  email: string;
+  expiresAt: string;
+  createdAt: string;
+  usedAt?: string;
+}
+
+interface FileDb extends Db {
+  accounts: Account[];
+  sessions: SessionRow[];
+  loginTokens: TokenRow[];
+}
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -11,34 +32,41 @@ import { ERR, newId, ok, runnerFields, type Store } from "./types";
 export class FileStore implements Store {
   constructor(private readonly file: string) {}
 
-  private read(): Db {
+  private read(): FileDb {
     if (!fs.existsSync(this.file)) {
-      const seed = buildSeed();
-      this.write(seed);
-      return seed;
+      const fresh: FileDb = { ...buildSeed(), accounts: [], sessions: [], loginTokens: [] };
+      this.write(fresh);
+      return fresh;
     }
-    return JSON.parse(fs.readFileSync(this.file, "utf8")) as Db;
+    const db = JSON.parse(fs.readFileSync(this.file, "utf8")) as Partial<FileDb> & Db;
+    // File creati da versioni precedenti, senza account.
+    return { ...db, accounts: db.accounts ?? [], sessions: db.sessions ?? [], loginTokens: db.loginTokens ?? [] };
   }
 
-  private write(db: Db): void {
+  private write(db: FileDb): void {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
     fs.renameSync(tmp, this.file);
   }
 
-  private update<T>(fn: (db: Db) => T): T {
+  private update<T>(fn: (db: FileDb) => T): T {
     const db = this.read();
     const result = fn(db);
     this.write(db);
     return result;
   }
 
-  async getState() {
-    return this.read();
+  async getState(): Promise<Db> {
+    const { runners, runs } = this.read();
+    return { runners, runs };
   }
 
-  async saveRunner(id: string | undefined, raw: Parameters<Store["saveRunner"]>[1]) {
+  async getRunner(id: string) {
+    return this.read().runners.find((r) => r.id === id) ?? null;
+  }
+
+  async saveRunner(id: string | undefined, raw: Parameters<Store["saveRunner"]>[1], accountId?: string) {
     const input = runnerFields(raw);
     return this.update((db) => {
       const existing = id ? db.runners.find((r) => r.id === id) : undefined;
@@ -50,7 +78,11 @@ export class FileStore implements Store {
         return existing;
       }
       const created: Runner = { id: newId("u"), ...input, createdAt: new Date().toISOString() };
+      if (!created.goalRace) delete created.goalRace;
+      if (!created.bio) delete created.bio;
       db.runners.push(created);
+      const account = accountId ? db.accounts.find((a) => a.id === accountId) : undefined;
+      if (account) account.runnerId = created.id;
       return created;
     });
   }
@@ -115,5 +147,95 @@ export class FileStore implements Store {
       db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
       db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs];
     });
+  }
+
+  // --- Accesso ---
+
+  async createLoginToken(email: string, tokenHash: string, expiresAt: Date, minIntervalMs: number) {
+    return this.update((db) => {
+      const now = Date.now();
+      db.loginTokens = db.loginTokens.filter((t) => new Date(t.expiresAt).getTime() > now - 86400_000);
+      const recent = db.loginTokens.some(
+        (t) => t.email === email && now - new Date(t.createdAt).getTime() < minIntervalMs,
+      );
+      if (recent) return false;
+      db.loginTokens.push({
+        tokenHash,
+        email,
+        expiresAt: expiresAt.toISOString(),
+        createdAt: new Date(now).toISOString(),
+      });
+      return true;
+    });
+  }
+
+  async consumeLoginToken(tokenHash: string) {
+    return this.update((db) => {
+      const t = db.loginTokens.find((x) => x.tokenHash === tokenHash);
+      if (!t || t.usedAt || new Date(t.expiresAt) < new Date()) return null;
+      t.usedAt = new Date().toISOString();
+      return t.email;
+    });
+  }
+
+  async getOrCreateAccount(email: string) {
+    return this.update((db) => {
+      const existing = db.accounts.find((a) => a.email === email);
+      if (existing) return existing;
+      const account: Account = { id: newId("a"), email, createdAt: new Date().toISOString() };
+      db.accounts.push(account);
+      return account;
+    });
+  }
+
+  async createSession(tokenHash: string, who: { accountId?: string; runnerId?: string }, expiresAt: Date) {
+    this.update((db) => {
+      db.sessions = db.sessions.filter((s) => new Date(s.expiresAt) > new Date());
+      db.sessions.push({ tokenHash, ...who, expiresAt: expiresAt.toISOString() });
+    });
+  }
+
+  async getSession(tokenHash: string): Promise<SessionInfo | null> {
+    const db = this.read();
+    const s = db.sessions.find((x) => x.tokenHash === tokenHash);
+    if (!s || new Date(s.expiresAt) < new Date()) return null;
+    const account = s.accountId ? (db.accounts.find((a) => a.id === s.accountId) ?? null) : null;
+    if (s.accountId && !account) return null;
+    const runnerId = account ? (account.runnerId ?? null) : (s.runnerId ?? null);
+    if (runnerId && !db.runners.some((r) => r.id === runnerId)) return { account, runnerId: null };
+    return { account, runnerId };
+  }
+
+  async deleteSession(tokenHash: string) {
+    this.update((db) => {
+      db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash);
+    });
+  }
+
+  async deleteAccount(accountId: string) {
+    this.update((db) => {
+      const account = db.accounts.find((a) => a.id === accountId);
+      if (!account) return;
+      const rid = account.runnerId;
+      if (rid) {
+        db.runners = db.runners.filter((r) => r.id !== rid);
+        db.runs = db.runs
+          .filter((r) => r.organizerId !== rid)
+          .map((r) => ({
+            ...r,
+            participants: r.participants.filter((p) => p !== rid),
+            messages: r.messages.filter((m) => m.authorId !== rid),
+          }));
+        db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
+      }
+      db.sessions = db.sessions.filter((s) => s.accountId !== accountId);
+      db.loginTokens = db.loginTokens.filter((t) => t.email !== account.email);
+      db.accounts = db.accounts.filter((a) => a.id !== accountId);
+    });
+  }
+
+  async isDemoRunner(runnerId: string) {
+    const db = this.read();
+    return db.runners.some((r) => r.id === runnerId) && !db.accounts.some((a) => a.runnerId === runnerId);
   }
 }

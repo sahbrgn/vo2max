@@ -41,9 +41,9 @@ export default function NewRunPage() {
   if (!me)
     return (
       <div className="empty card">
-        <p>Per organizzare un&apos;uscita serve un profilo.</p>
-        <Link href="/profilo" className="btn btn-primary">
-          Crea il tuo profilo
+        <p>Per organizzare un&apos;uscita accedi e crea il tuo profilo.</p>
+        <Link href="/profilo?next=%2Fnuova" className="btn btn-primary">
+          Accedi
         </Link>
       </div>
     );
@@ -63,7 +63,6 @@ export default function NewRunPage() {
     setBusy(true);
     try {
       const run = await call<Run>("/api/runs", {
-        organizerId: me!.id,
         title,
         type,
         startsAt: startsAt.toISOString(),

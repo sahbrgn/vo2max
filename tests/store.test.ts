@@ -100,6 +100,75 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(await store.setParticipation(created.value.id, a.id, "join")).toMatchObject({ ok: false, status: 400 });
     });
 
+    it("link di accesso: monouso, con scadenza e limite di frequenza", async () => {
+      const future = new Date(Date.now() + 60_000);
+      expect(await store.createLoginToken("a@test.it", "h1", future, 60_000)).toBe(true);
+      // Secondo link entro un minuto: rifiutato. Un'altra email invece passa.
+      expect(await store.createLoginToken("a@test.it", "h2", future, 60_000)).toBe(false);
+      expect(await store.createLoginToken("b@test.it", "h3", future, 60_000)).toBe(true);
+      expect(await store.consumeLoginToken("h1")).toBe("a@test.it");
+      expect(await store.consumeLoginToken("h1")).toBeNull();
+      expect(await store.consumeLoginToken("inesistente")).toBeNull();
+      // Link scaduto.
+      expect(await store.createLoginToken("c@test.it", "h4", new Date(Date.now() - 1000), 0)).toBe(true);
+      expect(await store.consumeLoginToken("h4")).toBeNull();
+    });
+
+    it("account e sessioni", async () => {
+      const a1 = await store.getOrCreateAccount("runner@test.it");
+      const a2 = await store.getOrCreateAccount("runner@test.it");
+      expect(a2.id).toBe(a1.id);
+      expect(a1.runnerId).toBeUndefined();
+
+      const exp = new Date(Date.now() + 3600_000);
+      await store.createSession("s1", { accountId: a1.id }, exp);
+      expect(await store.getSession("s1")).toMatchObject({ account: { email: "runner@test.it" }, runnerId: null });
+
+      // Il profilo creato viene collegato all'account.
+      const r = await store.saveRunner(undefined, runner("Con account"), a1.id);
+      expect((await store.getSession("s1"))?.runnerId).toBe(r.id);
+      expect(await store.isDemoRunner(r.id)).toBe(false);
+      expect(await store.isDemoRunner("u-giulia")).toBe(true);
+      expect(await store.isDemoRunner("inesistente")).toBe(false);
+
+      // Sessione dimostrativa: runner senza account.
+      await store.createSession("s2", { runnerId: "u-giulia" }, exp);
+      expect(await store.getSession("s2")).toEqual({ account: null, runnerId: "u-giulia" });
+
+      await store.createSession("s3", { accountId: a1.id }, new Date(Date.now() - 1000));
+      expect(await store.getSession("s3")).toBeNull();
+      await store.deleteSession("s1");
+      expect(await store.getSession("s1")).toBeNull();
+    });
+
+    it("eliminare l'account cancella profilo, uscite, iscrizioni, messaggi e sessioni", async () => {
+      const acc = await store.getOrCreateAccount("addio@test.it");
+      const me = await store.saveRunner(undefined, runner("Da eliminare"), acc.id);
+      const other = await store.saveRunner(undefined, runner("Altro"));
+      await store.createSession("s-del", { accountId: acc.id }, new Date(Date.now() + 3600_000));
+
+      const mine = await store.createRun(me.id, runInput({ title: "Organizzata da me" }));
+      const theirs = await store.createRun(other.id, runInput({ title: "Di un altro", maxParticipants: 10 }));
+      if (!mine.ok || !theirs.ok) throw new Error("setup");
+      await store.setParticipation(theirs.value.id, me.id, "join");
+      await store.addMessage(theirs.value.id, me.id, "Messaggio da cancellare");
+      await store.addMessage(theirs.value.id, other.id, "Messaggio che resta");
+
+      await store.deleteAccount(acc.id);
+
+      const db = await store.getState();
+      expect(db.runners.some((r) => r.id === me.id)).toBe(false);
+      expect(db.runs.some((r) => r.id === mine.value.id)).toBe(false);
+      const t = db.runs.find((r) => r.id === theirs.value.id)!;
+      expect(t.participants).toEqual([other.id]);
+      expect(t.messages.map((m) => m.text)).toEqual(["Messaggio che resta"]);
+      expect(await store.getSession("s-del")).toBeNull();
+      // Ci si può registrare di nuovo da zero con la stessa email.
+      const again = await store.getOrCreateAccount("addio@test.it");
+      expect(again.id).not.toBe(acc.id);
+      expect(again.runnerId).toBeUndefined();
+    });
+
     it("rinfrescare i dati dimostrativi non tocca quelli veri", async () => {
       const org = await store.saveRunner(undefined, runner("Vero"));
       const created = await store.createRun(org.id, runInput());
@@ -125,7 +194,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

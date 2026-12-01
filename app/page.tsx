@@ -32,7 +32,7 @@ function toggle<T>(list: T[] | undefined, v: T): T[] {
 }
 
 export default function HomePage() {
-  const { runs, me, loading, error } = useApp();
+  const { runs, me, loggedIn, loading, error } = useApp();
   const [filters, setFilters] = useState<RunFilters>({});
 
   const list = useMemo(() => filterRuns(runs, filters, me), [runs, filters, me]);
@@ -63,7 +63,7 @@ export default function HomePage() {
             all&apos;Idroscalo.
           </p>
           <Link href="/profilo" className="btn btn-primary">
-            Crea il tuo profilo
+            {loggedIn ? "Completa il tuo profilo" : "Inizia: bastano email e ritmo"}
           </Link>
           <p className="muted small">Ti chiediamo solo ritmo e quartiere: servono a trovare il gruppo giusto per te.</p>
         </section>
