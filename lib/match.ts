@@ -54,6 +54,8 @@ export interface RunFilters {
   /** Fascia oraria di partenza. */
   timeOfDay?: "mattina" | "pranzo" | "sera";
   maxDistanceFromHome?: number;
+  /** Dove si trova il ritrovo: dentro Milano o in un comune vicino. */
+  area?: "milano" | "hinterland";
   onlyCompatible?: boolean;
   /** Includere le uscite piene. */
   includeFull?: boolean;
@@ -80,6 +82,10 @@ export function filterRuns(runs: Run[], filters: RunFilters, me?: Runner | null)
       if (filters.types?.length && !filters.types.includes(run.type)) return false;
       if (filters.weekdays?.length && !filters.weekdays.includes(romeParts(start).weekday)) return false;
       if (filters.timeOfDay && timeOfDay(start) !== filters.timeOfDay) return false;
+      if (filters.area) {
+        const inMilano = getMeetingPoint(run.meetingPoint)?.city === "Milano";
+        if ((filters.area === "milano") !== inMilano) return false;
+      }
       if (!filters.includeFull && isFull(run) && !(me && run.participants.includes(me.id))) return false;
       if (me) {
         if (filters.onlyCompatible && paceFit(me, run) === "fuori") return false;

@@ -41,7 +41,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       const db = await store.getState();
       expect(db.runners.length).toBeGreaterThanOrEqual(10);
       const demo = db.runs.filter((r) => r.id.startsWith("demo-"));
-      expect(demo).toHaveLength(12);
+      expect(demo).toHaveLength(13);
       const naviglio = demo.find((r) => r.meetingPoint === "darsena")!;
       expect(naviglio.participants[0]).toBe(naviglio.organizerId);
       expect(naviglio.messages).toHaveLength(2);
@@ -176,7 +176,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       await store.seed(buildSeed());
       const db = await store.getState();
       expect(db.runs.some((r) => r.id === created.value.id)).toBe(true);
-      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(12);
+      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(13);
     });
   });
 }
