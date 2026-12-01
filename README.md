@@ -1,2 +1,84 @@
-# vo2max
-Un agente che ti aiuta con la maratona
+# vo2max · Corri insieme a Milano
+
+Community di corsa per città: trova runner con il tuo ritmo e uscite di gruppo vicino a casa.
+Prototipo che parte da **Milano**.
+
+## Cosa fa il prototipo
+
+- **Accesso senza password** con un link via email; **eliminazione dell'account** dall'app e dal web.
+- **Profilo runner**: ritmo facile, ritmo maratona, quartiere e gara obiettivo.
+- **Uscite di gruppo**: easy, lunghi, medi e ripetute, con punto di ritrovo, distanza, fascia di ritmo e posti disponibili.
+- **Compatibilità di ritmo**: ogni uscita viene etichettata come *Il tuo ritmo*, *Ritmo vicino* o *Fuori ritmo*, a seconda del tipo di allenamento (un lungo si confronta con un ritmo diverso da quello di una corsa facile).
+- **Consigliate per te**: uscite compatibili con il tuo ritmo, ordinate per distanza da casa.
+- **Filtri**: tipo, giorno, fascia oraria, distanza da casa, solo gruppi compatibili.
+- **Iscrizione e chat** per ogni uscita.
+- **Organizza un'uscita**, con fascia di ritmo suggerita in base al tuo profilo.
+- **Mappa dei ritrovi** milanesi (Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana…) con informazioni pratiche: acqua, fondo, illuminazione.
+- **Installabile sul telefono**: icona e apertura a schermo intero con "Aggiungi a schermata Home", pagina "sei offline",
+  pronta per il **Google Play Store** (Trusted Web Activity).
+
+Tutti gli orari sono gestiti nel fuso di Milano, a prescindere da dove gira il server.
+
+## Avvio
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # test della logica (ritmi, orari, compatibilità, validazione)
+npm run build      # build di produzione
+```
+
+Senza configurazione i dati stanno in `data/db.json`, creato al primo avvio con 10 runner e 12 uscite di esempio
+nelle due settimane successive. Per ripartire da zero basta cancellare il file.
+In sviluppo il link di accesso compare direttamente a schermo (non serve configurare le email) e dalla pagina
+**Profilo** puoi anche entrare come uno dei runner di esempio.
+
+Per aprirla dal telefono sulla stessa rete Wi-Fi: `npm run dev -- -H 0.0.0.0` e poi `http://<IP-del-computer>:3000`.
+
+## Database e pubblicazione online
+
+Con la variabile `DATABASE_URL` impostata l'app usa **Postgres** (per esempio Supabase) al posto del file:
+
+```bash
+DATABASE_URL="postgresql://..." npm run db:setup -- --seed   # crea le tabelle e i dati di esempio
+DATABASE_URL="postgresql://..." npm run dev
+```
+
+Guide passo passo:
+- **[docs/PUBBLICARE.md](docs/PUBBLICARE.md)**: link pubblico con Supabase, Resend e Vercel; installazione sul telefono.
+- **[docs/PLAY-STORE.md](docs/PLAY-STORE.md)**: pacchetto Android, scheda dello Store (testi e immagini in `docs/play-store/`), test chiuso.
+
+Tutte le variabili d'ambiente sono descritte in [`.env.example`](.env.example).
+
+I test dell'archivio girano sempre sul file; per provarli anche su Postgres (il database indicato viene **svuotato**):
+
+```bash
+TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/vo2max_test" npm test
+```
+
+## Struttura
+
+```
+app/              pagine (Next.js App Router) e API (app/api)
+components/       componenti condivisi e stato del client
+lib/
+  milano.ts       quartieri e punti di ritrovo, con coordinate
+  match.ts        compatibilità di ritmo, filtri, consigli
+  pace.ts         conversione e formattazione dei ritmi
+  time.ts         orari nel fuso Europe/Rome
+  validate.ts     validazione degli input delle API
+  seed.ts         dati di esempio
+  store/          accesso ai dati: file JSON (sviluppo) o Postgres (produzione)
+  auth.ts         sessioni, cookie e link di accesso
+  email.ts        invio delle email (Resend)
+db/schema.sql     tabelle del database
+scripts/          installazione del database
+docs/             guida alla pubblicazione
+tests/            test con Vitest
+```
+
+## Limiti del prototipo (da fare prima di andare online)
+
+- La chat si aggiorna solo ricaricando o inviando un messaggio (niente tempo reale).
+- Nessuna moderazione (segnalazioni, blocco utenti) né funzioni di sicurezza (gruppi solo donne, condivisione della posizione).
+- Ritmi inseriti a mano: il prossimo passo naturale è l'import da Strava.

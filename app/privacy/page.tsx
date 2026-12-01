@@ -1,0 +1,79 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "Informativa privacy · vo2max" };
+
+// Da completare prima della pubblicazione: impostare queste variabili su Vercel.
+const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "[Nome e cognome o ragione sociale del titolare]";
+const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_EMAIL || "[email di contatto]";
+const UPDATED = "1 dicembre 2026";
+
+export default function PrivacyPage() {
+  return (
+    <article className="narrow prose">
+      <h1>Informativa privacy</h1>
+      <p className="muted">Ultimo aggiornamento: {UPDATED}</p>
+
+      <h2>Chi tratta i tuoi dati</h2>
+      <p>
+        Il titolare del trattamento è <strong>{OWNER}</strong>. Per qualsiasi richiesta sui tuoi dati scrivi a{" "}
+        <strong>{CONTACT}</strong>.
+      </p>
+
+      <h2>Quali dati raccogliamo</h2>
+      <ul>
+        <li>
+          <strong>Email</strong>: per inviarti il link di accesso. Non è visibile agli altri utenti.
+        </li>
+        <li>
+          <strong>Profilo da runner</strong>: nome come lo inserisci, ritmo facile e ritmo maratona, quartiere di
+          Milano (non l&apos;indirizzo), gara obiettivo e presentazione facoltative. Sono visibili agli altri utenti.
+        </li>
+        <li>
+          <strong>Attività nell&apos;app</strong>: uscite che organizzi, iscrizioni e messaggi nelle chat delle uscite,
+          visibili agli altri utenti.
+        </li>
+        <li>
+          <strong>Dati tecnici</strong>: un cookie di sessione indispensabile per restare collegato e i log tecnici
+          dei fornitori di hosting (ad esempio l&apos;indirizzo IP). Non usiamo cookie di profilazione né pubblicità.
+        </li>
+      </ul>
+      <p>Non raccogliamo la tua posizione GPS, contatti, foto o dati di pagamento.</p>
+
+      <h2>Perché e su quale base</h2>
+      <p>
+        Trattiamo i dati per fornirti il servizio che hai chiesto: trovare e organizzare uscite di corsa di gruppo
+        (art. 6.1.b GDPR, esecuzione del servizio). I dati tecnici servono alla sicurezza e al funzionamento
+        dell&apos;app (art. 6.1.f, legittimo interesse).
+      </p>
+
+      <h2>A chi li affidiamo</h2>
+      <ul>
+        <li>Vercel Inc. — hosting dell&apos;applicazione.</li>
+        <li>Supabase Inc. — database, su server nell&apos;Unione Europea (Francoforte).</li>
+        <li>Resend — invio delle email di accesso.</li>
+        <li>OpenStreetMap — tessere della mappa (ricevono l&apos;indirizzo IP quando apri la mappa).</li>
+      </ul>
+      <p>
+        Alcuni fornitori hanno sede negli Stati Uniti: il trasferimento avviene sulla base delle garanzie previste dal
+        GDPR (Data Privacy Framework o clausole contrattuali standard). Non vendiamo i tuoi dati a nessuno.
+      </p>
+
+      <h2>Per quanto tempo</h2>
+      <p>
+        Finché hai un account. Le uscite passate restano visibili per 7 giorni. I link di accesso scadono dopo 20
+        minuti e vengono cancellati entro un giorno; le sessioni scadono dopo 60 giorni.
+      </p>
+
+      <h2>I tuoi diritti</h2>
+      <p>
+        Puoi accedere ai tuoi dati, correggerli dal profilo, chiederne la portabilità, opporti al trattamento e{" "}
+        <Link href="/elimina-account">cancellare il tuo account</Link> in qualsiasi momento, anche dall&apos;app.
+        Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).
+      </p>
+
+      <h2>Età minima</h2>
+      <p>Il servizio è riservato a chi ha almeno 14 anni.</p>
+    </article>
+  );
+}

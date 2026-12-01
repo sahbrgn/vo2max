@@ -1,0 +1,227 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildSeed } from "../lib/seed";
+import { FileStore } from "../lib/store/file";
+import { PostgresStore } from "../lib/store/postgres";
+import type { Store } from "../lib/store/types";
+import type { RunInput, RunnerInput } from "../lib/validate";
+
+const runner = (name: string): RunnerInput => ({
+  name,
+  easyPace: 340,
+  marathonPace: 300,
+  neighborhood: "navigli",
+});
+
+const runInput = (over: Partial<RunInput> = {}): RunInput => ({
+  title: "Lungo di prova",
+  type: "lungo",
+  startsAt: new Date(Date.now() + 3 * 86400_000).toISOString(),
+  meetingPoint: "darsena",
+  distanceKm: 20,
+  paceMin: 320,
+  paceMax: 340,
+  maxParticipants: 3,
+  ...over,
+});
+
+/** Le stesse regole devono valere per ogni archivio. */
+function contract(name: string, make: () => Promise<Store>, teardown: () => Promise<void>) {
+  describe(`archivio: ${name}`, () => {
+    let store: Store;
+    beforeAll(async () => {
+      store = await make();
+      await store.seed(buildSeed());
+    });
+    afterAll(teardown);
+
+    it("restituisce i dati dimostrativi", async () => {
+      const db = await store.getState();
+      expect(db.runners.length).toBeGreaterThanOrEqual(10);
+      const demo = db.runs.filter((r) => r.id.startsWith("demo-"));
+      expect(demo).toHaveLength(12);
+      const naviglio = demo.find((r) => r.meetingPoint === "darsena")!;
+      expect(naviglio.participants[0]).toBe(naviglio.organizerId);
+      expect(naviglio.messages).toHaveLength(2);
+    });
+
+    it("crea e aggiorna un profilo", async () => {
+      const r = await store.saveRunner(undefined, { ...runner("Test"), goalRace: "Milano 2027" });
+      expect(r.id).toMatch(/^u-/);
+      const upd = await store.saveRunner(r.id, { ...runner("Test 2"), bio: "ciao" });
+      expect(upd).toMatchObject({ id: r.id, name: "Test 2", bio: "ciao" });
+      expect(upd.goalRace).toBeUndefined();
+    });
+
+    it("gestisce il ciclo di vita di un'uscita", async () => {
+      const org = await store.saveRunner(undefined, runner("Organizzatore"));
+      const a = await store.saveRunner(undefined, runner("A"));
+      const b = await store.saveRunner(undefined, runner("B"));
+      const c = await store.saveRunner(undefined, runner("C"));
+
+      expect((await store.createRun("nessuno", runInput())).ok).toBe(false);
+      const created = await store.createRun(org.id, runInput());
+      if (!created.ok) throw new Error(created.error);
+      const run = created.value;
+      expect(run.participants).toEqual([org.id]);
+      expect(run.description).toBeUndefined();
+
+      const j1 = await store.setParticipation(run.id, a.id, "join");
+      expect(j1.ok && j1.value.participants).toEqual([org.id, a.id]);
+      // Iscriversi due volte non duplica.
+      const j1b = await store.setParticipation(run.id, a.id, "join");
+      expect(j1b.ok && j1b.value.participants).toHaveLength(2);
+      expect((await store.setParticipation(run.id, b.id, "join")).ok).toBe(true);
+      const full = await store.setParticipation(run.id, c.id, "join");
+      expect(full).toMatchObject({ ok: false, status: 409 });
+
+      expect(await store.setParticipation(run.id, org.id, "leave")).toMatchObject({ ok: false, status: 400 });
+      const left = await store.setParticipation(run.id, b.id, "leave");
+      expect(left.ok && left.value.participants).toEqual([org.id, a.id]);
+
+      expect(await store.addMessage(run.id, c.id, "ciao")).toMatchObject({ ok: false, status: 403 });
+      const msg = await store.addMessage(run.id, a.id, "Ci sono!");
+      expect(msg.ok && msg.value.messages.map((m) => m.text)).toEqual(["Ci sono!"]);
+
+      expect(await store.deleteRun(run.id, a.id)).toMatchObject({ ok: false, status: 403 });
+      expect((await store.deleteRun(run.id, org.id)).ok).toBe(true);
+      expect(await store.setParticipation(run.id, a.id, "join")).toMatchObject({ ok: false, status: 404 });
+      expect((await store.getState()).runs.some((r) => r.id === run.id)).toBe(false);
+    });
+
+    it("rifiuta iscrizioni a uscite già partite", async () => {
+      const org = await store.saveRunner(undefined, runner("Org passato"));
+      const a = await store.saveRunner(undefined, runner("Ritardatario"));
+      const created = await store.createRun(org.id, runInput({ startsAt: new Date(Date.now() + 200).toISOString() }));
+      if (!created.ok) throw new Error(created.error);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await store.setParticipation(created.value.id, a.id, "join")).toMatchObject({ ok: false, status: 400 });
+    });
+
+    it("link di accesso: monouso, con scadenza e limite di frequenza", async () => {
+      const future = new Date(Date.now() + 60_000);
+      expect(await store.createLoginToken("a@test.it", "h1", future, 60_000)).toBe(true);
+      // Secondo link entro un minuto: rifiutato. Un'altra email invece passa.
+      expect(await store.createLoginToken("a@test.it", "h2", future, 60_000)).toBe(false);
+      expect(await store.createLoginToken("b@test.it", "h3", future, 60_000)).toBe(true);
+      expect(await store.consumeLoginToken("h1")).toBe("a@test.it");
+      expect(await store.consumeLoginToken("h1")).toBeNull();
+      expect(await store.consumeLoginToken("inesistente")).toBeNull();
+      // Link scaduto.
+      expect(await store.createLoginToken("c@test.it", "h4", new Date(Date.now() - 1000), 0)).toBe(true);
+      expect(await store.consumeLoginToken("h4")).toBeNull();
+    });
+
+    it("account e sessioni", async () => {
+      const a1 = await store.getOrCreateAccount("runner@test.it");
+      const a2 = await store.getOrCreateAccount("runner@test.it");
+      expect(a2.id).toBe(a1.id);
+      expect(a1.runnerId).toBeUndefined();
+
+      const exp = new Date(Date.now() + 3600_000);
+      await store.createSession("s1", { accountId: a1.id }, exp);
+      expect(await store.getSession("s1")).toMatchObject({ account: { email: "runner@test.it" }, runnerId: null });
+
+      // Il profilo creato viene collegato all'account.
+      const r = await store.saveRunner(undefined, runner("Con account"), a1.id);
+      expect((await store.getSession("s1"))?.runnerId).toBe(r.id);
+      expect(await store.isDemoRunner(r.id)).toBe(false);
+      expect(await store.isDemoRunner("u-giulia")).toBe(true);
+      expect(await store.isDemoRunner("inesistente")).toBe(false);
+
+      // Sessione dimostrativa: runner senza account.
+      await store.createSession("s2", { runnerId: "u-giulia" }, exp);
+      expect(await store.getSession("s2")).toEqual({ account: null, runnerId: "u-giulia" });
+
+      await store.createSession("s3", { accountId: a1.id }, new Date(Date.now() - 1000));
+      expect(await store.getSession("s3")).toBeNull();
+      await store.deleteSession("s1");
+      expect(await store.getSession("s1")).toBeNull();
+    });
+
+    it("eliminare l'account cancella profilo, uscite, iscrizioni, messaggi e sessioni", async () => {
+      const acc = await store.getOrCreateAccount("addio@test.it");
+      const me = await store.saveRunner(undefined, runner("Da eliminare"), acc.id);
+      const other = await store.saveRunner(undefined, runner("Altro"));
+      await store.createSession("s-del", { accountId: acc.id }, new Date(Date.now() + 3600_000));
+
+      const mine = await store.createRun(me.id, runInput({ title: "Organizzata da me" }));
+      const theirs = await store.createRun(other.id, runInput({ title: "Di un altro", maxParticipants: 10 }));
+      if (!mine.ok || !theirs.ok) throw new Error("setup");
+      await store.setParticipation(theirs.value.id, me.id, "join");
+      await store.addMessage(theirs.value.id, me.id, "Messaggio da cancellare");
+      await store.addMessage(theirs.value.id, other.id, "Messaggio che resta");
+
+      await store.deleteAccount(acc.id);
+
+      const db = await store.getState();
+      expect(db.runners.some((r) => r.id === me.id)).toBe(false);
+      expect(db.runs.some((r) => r.id === mine.value.id)).toBe(false);
+      const t = db.runs.find((r) => r.id === theirs.value.id)!;
+      expect(t.participants).toEqual([other.id]);
+      expect(t.messages.map((m) => m.text)).toEqual(["Messaggio che resta"]);
+      expect(await store.getSession("s-del")).toBeNull();
+      // Ci si può registrare di nuovo da zero con la stessa email.
+      const again = await store.getOrCreateAccount("addio@test.it");
+      expect(again.id).not.toBe(acc.id);
+      expect(again.runnerId).toBeUndefined();
+    });
+
+    it("rinfrescare i dati dimostrativi non tocca quelli veri", async () => {
+      const org = await store.saveRunner(undefined, runner("Vero"));
+      const created = await store.createRun(org.id, runInput());
+      if (!created.ok) throw new Error(created.error);
+      await store.seed(buildSeed());
+      const db = await store.getState();
+      expect(db.runs.some((r) => r.id === created.value.id)).toBe(true);
+      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(12);
+    });
+  });
+}
+
+// File JSON locale.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vo2max-"));
+contract(
+  "file JSON",
+  async () => new FileStore(path.join(tmp, "db.json")),
+  async () => fs.rmSync(tmp, { recursive: true, force: true }),
+);
+
+// Postgres: gira solo se TEST_DATABASE_URL è impostata (il database viene svuotato!).
+const pgUrl = process.env.TEST_DATABASE_URL;
+let pg: PostgresStore | undefined;
+const resetPg = async () => {
+  pg = new PostgresStore(pgUrl!);
+  await pg.sql.unsafe("drop table if exists sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
+  return pg;
+};
+
+if (pgUrl) {
+  contract("Postgres", resetPg, async () => pg?.close());
+
+  describe("Postgres: concorrenza", () => {
+    let store: PostgresStore;
+    beforeAll(async () => {
+      store = await resetPg();
+    });
+    afterAll(async () => store.close());
+
+    it("20 iscrizioni simultanee non superano i posti disponibili", async () => {
+      const org = await store.saveRunner(undefined, runner("Org"));
+      const people = await Promise.all(Array.from({ length: 20 }, (_, i) => store.saveRunner(undefined, runner(`P${i}`))));
+      const created = await store.createRun(org.id, runInput({ maxParticipants: 5 }));
+      if (!created.ok) throw new Error(created.error);
+      const results = await Promise.all(people.map((p) => store.setParticipation(created.value.id, p.id, "join")));
+      expect(results.filter((r) => r.ok)).toHaveLength(4);
+      const run = (await store.getState()).runs.find((r) => r.id === created.value.id)!;
+      expect(run.participants).toHaveLength(5);
+    });
+  });
+} else {
+  describe.skip("Postgres (imposta TEST_DATABASE_URL per eseguire)", () => {
+    it("salta", () => {});
+  });
+}

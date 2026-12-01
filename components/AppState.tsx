@@ -1,0 +1,95 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Db, Run, Runner } from "../lib/types";
+
+interface Me {
+  loggedIn: boolean;
+  email: string | null;
+  runner: Runner | null;
+  demo: boolean;
+}
+
+interface AppState {
+  loading: boolean;
+  error: string | null;
+  runs: Run[];
+  runners: Map<string, Runner>;
+  /** Il profilo da runner dell'utente collegato (null se non ha ancora un profilo o non è collegato). */
+  me: Runner | null;
+  loggedIn: boolean;
+  email: string | null;
+  demo: boolean;
+  refresh: () => Promise<void>;
+  /** Invia JSON e aggiorna i dati. Lancia un Error con il messaggio del server. */
+  call: <T>(url: string, body?: unknown, method?: string) => Promise<T>;
+}
+
+const Ctx = createContext<AppState | null>(null);
+const NOBODY: Me = { loggedIn: false, email: null, runner: null, demo: false };
+
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const [db, setDb] = useState<Db | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [state, who] = await Promise.all([
+        fetch("/api/state", { cache: "no-store" }),
+        fetch("/api/me", { cache: "no-store" }),
+      ]);
+      if (!state.ok || !who.ok) throw new Error("HTTP");
+      setDb(await state.json());
+      setMe(await who.json());
+      setError(null);
+    } catch {
+      setError("Impossibile caricare i dati. Controlla la connessione e riprova.");
+      setMe((m) => m ?? NOBODY);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const call = useCallback(
+    async <T,>(url: string, body: unknown = {}, method = "POST"): Promise<T> => {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Qualcosa è andato storto.");
+      await refresh();
+      return data as T;
+    },
+    [refresh],
+  );
+
+  const value = useMemo<AppState>(() => {
+    const runners = new Map((db?.runners ?? []).map((r) => [r.id, r]));
+    const who = me ?? NOBODY;
+    return {
+      loading: (db === null || me === null) && error === null,
+      error,
+      runs: db?.runs ?? [],
+      runners,
+      me: who.runner,
+      loggedIn: who.loggedIn,
+      email: who.email,
+      demo: who.demo,
+      refresh,
+      call,
+    };
+  }, [db, me, error, refresh, call]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useApp fuori da AppStateProvider");
+  return v;
+}

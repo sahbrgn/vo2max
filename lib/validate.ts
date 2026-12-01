@@ -1,0 +1,71 @@
+import { getMeetingPoint, getNeighborhood } from "./milano";
+import type { Run, Runner, RunType } from "./types";
+
+const RUN_TYPES: RunType[] = ["easy", "lungo", "medio", "ripetute"];
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const isPace = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 150 && v <= 720;
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export type RunnerInput = Pick<Runner, "name" | "easyPace" | "marathonPace" | "neighborhood" | "goalRace" | "bio">;
+
+export function validateRunner(body: Record<string, unknown>): Result<RunnerInput> {
+  const name = str(body.name, 40);
+  if (name.length < 2) return { ok: false, error: "Inserisci un nome di almeno 2 caratteri." };
+  if (!isPace(body.easyPace) || !isPace(body.marathonPace))
+    return { ok: false, error: "Ritmi non validi: usa il formato min:sec, tra 2:30 e 12:00 al km." };
+  if (body.marathonPace > body.easyPace)
+    return { ok: false, error: "Il ritmo maratona dovrebbe essere più veloce del ritmo facile." };
+  const neighborhood = str(body.neighborhood, 40);
+  if (!getNeighborhood(neighborhood)) return { ok: false, error: "Scegli un quartiere." };
+  return {
+    ok: true,
+    value: {
+      name,
+      easyPace: body.easyPace,
+      marathonPace: body.marathonPace,
+      neighborhood,
+      goalRace: str(body.goalRace, 60) || undefined,
+      bio: str(body.bio, 200) || undefined,
+    },
+  };
+}
+
+export type RunInput = Pick<
+  Run,
+  "title" | "type" | "startsAt" | "meetingPoint" | "distanceKm" | "paceMin" | "paceMax" | "maxParticipants" | "description"
+>;
+
+export function validateRun(body: Record<string, unknown>, now = new Date()): Result<RunInput> {
+  const title = str(body.title, 80);
+  if (title.length < 3) return { ok: false, error: "Dai un titolo all'uscita." };
+  if (!RUN_TYPES.includes(body.type as RunType)) return { ok: false, error: "Tipo di uscita non valido." };
+  const startsAt = new Date(String(body.startsAt));
+  if (Number.isNaN(startsAt.getTime())) return { ok: false, error: "Data e ora non valide." };
+  if (startsAt < now) return { ok: false, error: "L'uscita deve essere nel futuro." };
+  const meetingPoint = str(body.meetingPoint, 40);
+  if (!getMeetingPoint(meetingPoint)) return { ok: false, error: "Scegli un punto di ritrovo." };
+  const distanceKm = Number(body.distanceKm);
+  if (!(distanceKm >= 1 && distanceKm <= 50)) return { ok: false, error: "La distanza deve essere tra 1 e 50 km." };
+  if (!isPace(body.paceMin) || !isPace(body.paceMax)) return { ok: false, error: "Ritmi del gruppo non validi." };
+  if (body.paceMin > body.paceMax)
+    return { ok: false, error: "Il ritmo più veloce deve venire prima di quello più lento." };
+  const maxParticipants = Number(body.maxParticipants);
+  if (!(Number.isInteger(maxParticipants) && maxParticipants >= 2 && maxParticipants <= 50))
+    return { ok: false, error: "I partecipanti devono essere tra 2 e 50." };
+  return {
+    ok: true,
+    value: {
+      title,
+      type: body.type as RunType,
+      startsAt: startsAt.toISOString(),
+      meetingPoint,
+      distanceKm: Math.round(distanceKm * 10) / 10,
+      paceMin: body.paceMin,
+      paceMax: body.paceMax,
+      maxParticipants,
+      description: str(body.description, 600) || undefined,
+    },
+  };
+}
