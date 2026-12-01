@@ -18,7 +18,7 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
   if (body.marathonPace > body.easyPace)
     return { ok: false, error: "Il ritmo maratona dovrebbe essere più veloce del ritmo facile." };
   const neighborhood = str(body.neighborhood, 40);
-  if (!getNeighborhood(neighborhood)) return { ok: false, error: "Scegli un quartiere." };
+  if (!getNeighborhood(neighborhood)) return { ok: false, error: "Scegli un quartiere o un comune." };
   return {
     ok: true,
     value: {

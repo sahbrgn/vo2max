@@ -7,7 +7,7 @@ import { useApp } from "../../../components/AppState";
 import { FitBadge } from "../../../components/FitBadge";
 import { formatKm } from "../../../lib/geo";
 import { distanceFromHome, isFull, paceFit, targetPace } from "../../../lib/match";
-import { getMeetingPoint } from "../../../lib/milano";
+import { getMeetingPoint, meetingPointPlace } from "../../../lib/milano";
 import { estimatedMinutes, formatDuration, formatPace, formatPaceRange } from "../../../lib/pace";
 import { formatDateTime, formatStamp } from "../../../lib/time";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
@@ -119,8 +119,8 @@ export default function RunPage() {
       <section className="card">
         <h2>📍 {mp?.name}</h2>
         <p className="muted">
-          {mp?.area}
-          {dist != null && <> · {formatKm(dist)} dal tuo quartiere</>}
+          {mp && meetingPointPlace(mp)}
+          {dist != null && <> · {formatKm(dist)} da casa</>}
           {mp?.loopKm && <> · giro da {String(mp.loopKm).replace(".", ",")} km</>}
         </p>
         <p>{mp?.notes}</p>

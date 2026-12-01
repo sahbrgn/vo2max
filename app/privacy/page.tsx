@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Profilo da runner</strong>: nome come lo inserisci, ritmo facile e ritmo maratona, quartiere di
-          Milano (non l&apos;indirizzo), gara obiettivo e presentazione facoltative. Sono visibili agli altri utenti.
+          Milano o comune dell&apos;hinterland (non l&apos;indirizzo), gara obiettivo e presentazione facoltative. Sono visibili agli altri utenti.
         </li>
         <li>
           <strong>Attività nell&apos;app</strong>: uscite che organizzi, iscrizioni e messaggi nelle chat delle uscite,

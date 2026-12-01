@@ -23,7 +23,7 @@ export function buildSeed(now = new Date()): Db {
     r("u-paolo", "Paolo D.", 400, 365, "lambrate", "Prima maratona!", "Prima maratona, tutto nuovo."),
     r("u-elena", "Elena V.", 325, 290, "porta-romana", "Valencia 2027"),
     r("u-davide", "Davide C.", 345, 310, "nolo", "Milano Marathon 2027", "Lunghi sulla Martesana la domenica."),
-    r("u-anna", "Anna G.", 370, 335, "bicocca"),
+    r("u-anna", "Anna G.", 370, 335, "sesto-san-giovanni", undefined, "Corro al Parco Nord e a Monza."),
     r("u-fede", "Federico L.", 305, 270, "san-siro", "Milano Marathon 2027"),
   ];
 
@@ -188,6 +188,18 @@ export function buildSeed(now = new Date()): Db {
       organizerId: "u-davide",
       participants: ["u-davide", "u-giulia"],
       description: "3 km facili, 8 km a ritmo maratona, 1 km facile.",
+    }),
+    run(toSaturday, 8, 30, {
+      title: "Giro lungo nel Parco di Monza – 16 km",
+      type: "lungo",
+      meetingPoint: "parco-monza",
+      distanceKm: 16,
+      paceMin: 350,
+      paceMax: 375,
+      maxParticipants: 12,
+      organizerId: "u-anna",
+      participants: ["u-anna", "u-davide"],
+      description: "Due giri del parco tra viali e sterrato. Ritrovo davanti alla Villa Reale, lato giardini.",
     }),
     run(toSunday + 7, 8, 0, {
       title: "Lungo 32 km – Parco delle Cave e Boscoincittà",

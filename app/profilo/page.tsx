@@ -6,8 +6,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useApp } from "../../components/AppState";
 import { LoginForm } from "../../components/LoginForm";
 import { PaceInput } from "../../components/PaceInput";
+import { ZoneSelect } from "../../components/ZoneSelect";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
-import { NEIGHBORHOODS } from "../../lib/milano";
 import type { Runner } from "../../lib/types";
 
 // Con il selettore si entra come un runner di esempio: online va abilitato esplicitamente.
@@ -39,7 +39,7 @@ function Profile() {
       ) : (
         <>
           <h1>{me ? "Il tuo profilo" : "Crea il tuo profilo"}</h1>
-          <p className="muted">Ritmo e quartiere servono a suggerirti i gruppi giusti, vicino a casa.</p>
+          <p className="muted">Ritmo e zona servono a suggerirti i gruppi giusti, vicino a casa.</p>
           <ProfileForm me={me} next={next} />
           <AccountBox email={email} demo={demo} />
         </>
@@ -112,16 +112,9 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
       </div>
 
       <label className="field">
-        <span>Quartiere</span>
-        <select value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)}>
-          <option value="">Scegli…</option>
-          {NEIGHBORHOODS.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.name}
-            </option>
-          ))}
-        </select>
-        <small>Non salviamo il tuo indirizzo: solo la zona.</small>
+        <span>Quartiere o comune</span>
+        <ZoneSelect value={neighborhood} onChange={setNeighborhood} />
+        <small>Un quartiere di Milano o un comune vicino. Non salviamo il tuo indirizzo: solo la zona.</small>
       </label>
 
       <label className="field">

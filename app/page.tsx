@@ -24,7 +24,14 @@ const DISTANCES = [
   { v: 3, l: "3 km" },
   { v: 5, l: "5 km" },
   { v: 8, l: "8 km" },
+  { v: 15, l: "15 km" },
 ];
+
+const AREAS = [
+  { v: undefined, l: "Tutte" },
+  { v: "milano", l: "Milano" },
+  { v: "hinterland", l: "Comuni vicini" },
+] as const;
 
 function toggle<T>(list: T[] | undefined, v: T): T[] {
   const l = list ?? [];
@@ -49,6 +56,7 @@ export default function HomePage() {
     (filters.types?.length ?? 0) +
     (filters.weekdays?.length ?? 0) +
     (filters.timeOfDay ? 1 : 0) +
+    (filters.area ? 1 : 0) +
     (filters.maxDistanceFromHome ? 1 : 0) +
     (filters.onlyCompatible ? 1 : 0) +
     (filters.includeFull ? 1 : 0);
@@ -65,7 +73,7 @@ export default function HomePage() {
           <Link href="/profilo" className="btn btn-primary">
             {loggedIn ? "Completa il tuo profilo" : "Inizia: bastano email e ritmo"}
           </Link>
-          <p className="muted small">Ti chiediamo solo ritmo e quartiere: servono a trovare il gruppo giusto per te.</p>
+          <p className="muted small">Ti chiediamo solo ritmo e zona (quartiere o comune): servono a trovare il gruppo giusto per te.</p>
         </section>
       ) : (
         <section className="welcome">
@@ -144,6 +152,18 @@ export default function HomePage() {
                 onClick={() => setFilters((f) => ({ ...f, timeOfDay: f.timeOfDay === t ? undefined : t }))}
               >
                 {t[0].toUpperCase() + t.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="filter-row">
+            <span className="filter-label">Zona</span>
+            {AREAS.map((a) => (
+              <button
+                key={a.l}
+                className={`chip ${filters.area === a.v ? "on" : ""}`}
+                onClick={() => setFilters((f) => ({ ...f, area: a.v }))}
+              >
+                {a.l}
               </button>
             ))}
           </div>

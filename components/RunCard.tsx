@@ -31,6 +31,7 @@ export function RunCard({ run, me }: { run: Run; me: Runner | null }) {
         <h3>{run.title}</h3>
         <p className="muted">
           📍 {mp?.name ?? run.meetingPoint}
+          {mp && mp.city !== "Milano" && !mp.name.includes(mp.city) && <> ({mp.city})</>}
           {dist != null && <> · {formatKm(dist)} da casa</>}
         </p>
         <div className="run-stats">

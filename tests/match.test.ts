@@ -40,9 +40,9 @@ describe("geografia", () => {
     expect(d).toBeLessThan(2.1);
   });
 
-  it("quartieri e ritrovi sono tutti dentro l'area di Milano", () => {
+  it("quartieri, comuni e ritrovi sono tutti nell'area milanese", () => {
     for (const p of [...NEIGHBORHOODS, ...MEETING_POINTS]) {
-      expect(distanceKm({ lat: 45.4642, lng: 9.19 }, p)).toBeLessThan(15);
+      expect(distanceKm({ lat: 45.4642, lng: 9.19 }, p)).toBeLessThan(20);
     }
   });
 

@@ -7,7 +7,7 @@ import { useApp } from "../../components/AppState";
 import { PaceInput } from "../../components/PaceInput";
 import { distanceKm, formatKm } from "../../lib/geo";
 import { targetPace } from "../../lib/match";
-import { MEETING_POINTS, getNeighborhood } from "../../lib/milano";
+import { MEETING_POINTS, getNeighborhood, meetingPointDetail } from "../../lib/milano";
 import { estimatedMinutes, formatDuration } from "../../lib/pace";
 import { fromRomeInputValue, romeDayAt, toRomeInputValue } from "../../lib/time";
 import { RUN_TYPE_LABEL, type Run, type RunType } from "../../lib/types";
@@ -128,10 +128,19 @@ export default function NewRunPage() {
           <span>Punto di ritrovo</span>
           <select value={meetingPoint} onChange={(e) => setMeetingPoint(e.target.value)}>
             <option value="">Scegli…</option>
-            {points.map(({ mp, d }) => (
-              <option key={mp.id} value={mp.id}>
-                {mp.name} ({mp.area}){home ? ` · ${formatKm(d)}` : ""}
-              </option>
+            {[
+              { label: "Milano", list: points.filter((p) => p.mp.city === "Milano") },
+              { label: "Comuni vicini", list: points.filter((p) => p.mp.city !== "Milano") },
+            ].map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.list.map(({ mp, d }) => (
+                  <option key={mp.id} value={mp.id}>
+                    {mp.name}
+                    {meetingPointDetail(mp) && ` (${meetingPointDetail(mp)})`}
+                    {home ? ` · ${formatKm(d)}` : ""}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           {meetingPoint && <small>{MEETING_POINTS.find((m) => m.id === meetingPoint)?.notes}</small>}

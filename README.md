@@ -6,11 +6,11 @@ Prototipo che parte da **Milano**.
 ## Cosa fa il prototipo
 
 - **Accesso senza password** con un link via email; **eliminazione dell'account** dall'app e dal web.
-- **Profilo runner**: ritmo facile, ritmo maratona, quartiere e gara obiettivo.
+- **Profilo runner**: ritmo facile, ritmo maratona, zona (15 quartieri di Milano o 26 comuni della prima cintura) e gara obiettivo.
 - **Uscite di gruppo**: easy, lunghi, medi e ripetute, con punto di ritrovo, distanza, fascia di ritmo e posti disponibili.
 - **Compatibilità di ritmo**: ogni uscita viene etichettata come *Il tuo ritmo*, *Ritmo vicino* o *Fuori ritmo*, a seconda del tipo di allenamento (un lungo si confronta con un ritmo diverso da quello di una corsa facile).
 - **Consigliate per te**: uscite compatibili con il tuo ritmo, ordinate per distanza da casa.
-- **Filtri**: tipo, giorno, fascia oraria, distanza da casa, solo gruppi compatibili.
+- **Filtri**: tipo, giorno, fascia oraria, zona (Milano o comuni vicini), distanza da casa, solo gruppi compatibili.
 - **Iscrizione e chat** per ogni uscita.
 - **Organizza un'uscita**, con fascia di ritmo suggerita in base al tuo profilo.
 - **Mappa dei ritrovi** milanesi (Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana…) con informazioni pratiche: acqua, fondo, illuminazione.
@@ -62,7 +62,7 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/vo2max_test" npm 
 app/              pagine (Next.js App Router) e API (app/api)
 components/       componenti condivisi e stato del client
 lib/
-  milano.ts       quartieri e punti di ritrovo, con coordinate
+  milano.ts       quartieri, comuni vicini e punti di ritrovo, con coordinate
   match.ts        compatibilità di ritmo, filtri, consigli
   pace.ts         conversione e formattazione dei ritmi
   time.ts         orari nel fuso Europe/Rome
