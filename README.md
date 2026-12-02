@@ -11,7 +11,7 @@ Prototipo che parte da **Milano**.
 
 ## Cosa fa il prototipo
 
-Interfaccia pensata per il telefono: tema scuro con alone blu (chiaro o automatico dal profilo), barra di navigazione
+Interfaccia pensata per il telefono: tema bianco e nero, scuro con sfumatura dal nero al grigio (chiaro o automatico dal profilo), barra di navigazione
 in basso (Uscite, Mappa, Organizza, Profilo), schede con giorno e ora, luogo, km, ritmo, posti liberi e pulsante
 "Partecipo", uscite raggruppate per giorno, filtri rapidi più un pannello "Filtri", creazione guidata in 5 passi.
 

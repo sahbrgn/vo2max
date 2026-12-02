@@ -27,7 +27,7 @@ export async function sendLoginEmail(to: string, link: string): Promise<SendResu
       html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#17201d">
   <p style="margin:0 0 20px"><img src="${logo}" width="220" height="60" alt="Nafas Run Club" style="display:block;border:0"></p>
   <p>Ciao! Premi il pulsante per accedere. Il link vale 20 minuti e si può usare una sola volta.</p>
-  <p style="margin:28px 0"><a href="${link}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">Accedi a Nafas</a></p>
+  <p style="margin:28px 0"><a href="${link}" style="background:#0d0d0f;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">Accedi a Nafas</a></p>
   <p style="color:#5d6a66;font-size:13px">Se il pulsante non funziona, copia questo indirizzo nel browser:<br>${link}</p>
   <p style="color:#5d6a66;font-size:13px">Se non hai chiesto tu l'accesso, ignora questa email.</p>
 </div>`,
