@@ -2314,7 +2314,6 @@ details.more summary::-webkit-details-marker {
 .welcome-video-on .omino-stage {
   flex: 1;
 }
-.welcome-video-on .welcome-bubble,
 .welcome-video-on .welcome-go {
   animation-delay: 3.9s;
 }
@@ -2337,4 +2336,10 @@ details.more summary::-webkit-details-marker {
   font-size: 1.25em;
   font-weight: 700;
   font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
+}
+.welcome-listen {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
 }

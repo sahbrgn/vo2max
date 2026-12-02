@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppState";
 import { Omino3D } from "./Omino3D";
 
 /** Video del benvenuto (generato con Kling). Se non si carica, si usa l'omino 3D disegnato dal browser. */
 const WELCOME_VIDEO = "/benvenuto.mp4";
+
+/** La voce del saluto (registrata con ElevenLabs) e quando parte nel video, in secondi. */
+const VOICE = "/benvenuto-voce.mp3";
+const VOICE_AT = 4.5;
 
 const FIRST_KEY = "nafas.welcome.first";
 const SESSION_KEY = "nafas.welcome";
@@ -24,8 +28,8 @@ interface Line {
   text: string;
   /** Parola in arabo dopo il testo. */
   arabic?: string;
-  /** Secondi di pausa in più prima della riga. */
-  pause?: number;
+  /** Secondi dall'inizio del saluto in cui compare (allineati alla voce). */
+  at: number;
 }
 
 const COUNT_LINE = "Ci sono {n} uscite in programma. Ne scegliamo una?";
@@ -40,6 +44,12 @@ export function Welcome() {
   const [first, setFirst] = useState(false);
   const [pick, setPick] = useState(0);
   const [video, setVideo] = useState(true);
+  // Il telefono può bloccare l'audio finché non si tocca lo schermo: allora mostriamo "Ascolta".
+  const [needTap, setNeedTap] = useState(false);
+  // Quando (in secondi da adesso) parte il saluto; `run` cambia se lo si fa ripartire.
+  const [run, setRun] = useState(0);
+  const [offset, setOffset] = useState<number | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -72,9 +82,41 @@ export function Welcome() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Avvio del saluto e della voce (solo la prima volta parla).
+  useEffect(() => {
+    if (phase !== "on" || offset !== null) return;
+    const start = video ? VOICE_AT : 1.2;
+    setOffset(start);
+    if (!first) return;
+    const a = new Audio(VOICE);
+    a.preload = "auto";
+    audio.current = a;
+    const t = setTimeout(() => {
+      a.play().catch(() => setNeedTap(true));
+    }, start * 1000);
+    return () => clearTimeout(t);
+  }, [phase, first, video, offset]);
+
+  useEffect(() => () => audio.current?.pause(), []);
+
+  function listen() {
+    const a = audio.current;
+    if (!a) return;
+    a.currentTime = 0;
+    a.play().then(
+      () => {
+        setNeedTap(false);
+        setOffset(0);
+        setRun((r) => r + 1);
+      },
+      () => setNeedTap(true),
+    );
+  }
+
   const upcoming = useMemo(() => runs.filter((r) => new Date(r.startsAt).getTime() > Date.now()).length, [runs]);
 
   function close() {
+    audio.current?.pause();
     setPhase("out");
     setTimeout(() => setPhase("off"), 300);
   }
@@ -83,21 +125,22 @@ export function Welcome() {
 
   const name = me?.name.split(" ")[0];
   const hello = name ? `Hey ${name}!` : "Hey!";
-  // Le righe compaiono una alla volta; `pause` aggiunge una pausa prima della riga.
+  // Le righe compaiono una alla volta, negli istanti in cui la voce le dice.
   let lines: Line[];
   if (first)
     lines = [
-      { text: "Benvenuto su Nafas!" },
-      { text: "Grazie per essere qui!" },
-      { text: "Nafas significa respiro.", arabic: "نَفَس", pause: 0.6 },
-      { text: "Quindi respira, il resto viene correndo!", pause: 1.4 },
-      { text: "Concediti ancora una volta la possibilità di stupirti e meravigliarti di te stesso.", pause: 0.6 },
+      { text: "Benvenuto su Nafas!", at: 0.7 },
+      { text: "Grazie per essere qui!", at: 2.3 },
+      { text: "Nafas significa respiro.", arabic: "نَفَس", at: 4.1 },
+      { text: "Quindi respira, il resto viene correndo!", at: 6.4 },
+      { text: "Concediti ancora una volta la possibilità di stupirti e meravigliarti di te stesso.", at: 9.8 },
     ];
-  else if (pick === LINES.length)
-    lines = [{ text: "Che bello rivederti." }, { text: !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[0] }];
-  else lines = [{ text: "Che bello rivederti." }, { text: LINES[pick] }];
-  let at = video ? 4.5 : 2.3;
-  const delays = lines.map((l) => (at += 0.9 + (l.pause ?? 0)) - 0.9);
+  else
+    lines = [
+      { text: "Che bello rivederti.", at: 0.6 },
+      { text: pick === LINES.length && !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[pick % LINES.length], at: 1.6 },
+    ];
+  const base = offset ?? 99;
 
   return (
     <div
@@ -116,10 +159,10 @@ export function Welcome() {
         </div>
       )}
       <div className="welcome-inner" onClick={(e) => e.stopPropagation()}>
-        <div className="welcome-bubble">
+        <div className="welcome-bubble" key={`b${run}`} style={{ animationDelay: `${base}s` }}>
           <b id="welcome-hello">{hello}</b>
           {lines.map((l, i) => (
-            <p key={i} className="welcome-line" style={{ animationDelay: `${delays[i]}s` }}>
+            <p key={`${run}-${i}`} className="welcome-line" style={{ animationDelay: `${base + l.at}s` }}>
               {l.text}
               {l.arabic && (
                 <>
@@ -133,6 +176,11 @@ export function Welcome() {
           ))}
         </div>
         <div className="omino-stage">{!video && <Omino3D fallback={<Omino />} />}</div>
+        {needTap && (
+          <button className="btn btn-lg welcome-listen" onClick={listen}>
+            🔊 Ascolta
+          </button>
+        )}
         <button className="btn btn-primary btn-lg welcome-go" onClick={close} autoFocus>
           {first ? "Iniziamo" : "Corriamo"}
         </button>
