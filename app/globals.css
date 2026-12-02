@@ -299,12 +299,14 @@ h3 {
   opacity: 0.82;
 }
 
-.hello .hero-quote {
-  margin-top: 12px;
-  font-size: 1.05rem;
-  font-style: italic;
-  line-height: 1.4;
-  opacity: 0.95;
+/* Titolo della home senza profilo: la frase intera di Nafas, mai accorciata.
+   Carattere un po' più piccolo del solito e righe bilanciate. */
+.hello h1.hero-title {
+  font-size: clamp(1.5rem, 6.4vw, 2rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  max-width: 22ch;
 }
 
 .section {
