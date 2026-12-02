@@ -1,4 +1,4 @@
-# Pubblicare vo2max sul Google Play Store
+# Pubblicare Nafas Run Club sul Google Play Store
 
 L'app Android è un "involucro" (Trusted Web Activity) attorno al sito pubblicato: si apre a schermo intero, con la sua icona,
 e ogni aggiornamento del sito arriva subito anche nell'app, senza ripubblicarla sullo Store.
@@ -11,18 +11,18 @@ e ogni aggiornamento del sito arriva subito anche nell'app, senza ripubblicarla 
 - [ ] L'app è online con il suo link ([docs/PUBBLICARE.md](PUBBLICARE.md)), con **login via email funzionante**
       (`RESEND_API_KEY` impostata) e **informativa privacy completata** (`NEXT_PUBLIC_PRIVACY_OWNER`,
       `NEXT_PUBLIC_PRIVACY_EMAIL`). Fai rileggere l'informativa a chi se ne intende: è un modello, non una consulenza legale.
-- [ ] Meglio con un **dominio tuo** (es. `vo2max.it`) invece di `vercel.app`: il nome del pacchetto Android
-      di solito lo richiama (`it.vo2max.app`) e il dominio non cambia più. Si collega su Vercel → Settings → Domains.
+- [ ] Meglio con un **dominio tuo** (es. `nafas.run`) invece di `vercel.app`: il nome del pacchetto Android
+      di solito lo richiama al contrario (`run.nafas.app`) e il dominio non cambia più. Si collega su Vercel → Settings → Domains.
 - [ ] **Account sviluppatore Google Play**: [play.google.com/console](https://play.google.com/console), 25 dollari una
       tantum, verifica dell'identità con documento (può richiedere qualche giorno).
 
 ## 1. Genera il pacchetto Android con PWABuilder
 
 1. Vai su [pwabuilder.com](https://www.pwabuilder.com) e inserisci l'indirizzo della tua app.
-2. Controlla il punteggio: manifest, icone e service worker sono già pronti in vo2max.
+2. Controlla il punteggio: manifest, icone e service worker sono già pronti in Nafas.
 3. **Package for stores → Android → Generate package**. Nelle opzioni:
-   - **Package ID**: ad esempio `it.vo2max.app`. **Non potrai più cambiarlo**.
-   - **App name** `vo2max · Corri insieme a Milano`, **Short name** `vo2max`.
+   - **Package ID**: ad esempio `run.nafas.app`. **Non potrai più cambiarlo**: sceglilo pensando al dominio che userai.
+   - **App name** `Nafas Run Club`, **Short name** `Nafas` (è il nome che compare sotto l'icona).
    - **Signing key**: *Create new*. Inserisci i tuoi dati e una password robusta.
 4. Scarica lo zip. Contiene:
    - il file **`.aab`** da caricare sullo Store;
@@ -32,8 +32,8 @@ e ogni aggiornamento del sito arriva subito anche nell'app, senza ripubblicarla 
 
 ## 2. Crea l'app nella Play Console
 
-1. **Crea app**: nome `vo2max`, lingua predefinita Italiano, tipo *App*, *Gratuita*.
-2. Compila **Contenuti dell'app** (menu a sinistra). Le risposte per vo2max:
+1. **Crea app**: nome `Nafas Run Club` (esistono altre app chiamate solo "Nafas"), lingua predefinita Italiano, tipo *App*, *Gratuita*.
+2. Compila **Contenuti dell'app** (menu a sinistra). Le risposte per Nafas:
 
    | Sezione | Cosa rispondere |
    |---|---|
@@ -67,17 +67,19 @@ I materiali grafici sono in [`docs/play-store/`](play-store):
 
 Testi proposti (modificali come vuoi):
 
-**Nome** (max 30): `vo2max · Corri a Milano`
+**Nome** (max 30): `Nafas Run Club`
 
 **Descrizione breve** (max 80):
-`Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano.`
+`Nafas Run Club: runner con il tuo ritmo e uscite di gruppo vicino a casa.`
 
 **Descrizione completa**:
 
 ```
 Non correre il lungo da solo.
 
-vo2max ti fa trovare persone che corrono al tuo ritmo, vicino a casa: dall'alzaia del Naviglio Grande all'Idroscalo, dal Monte Stella al Parco Nord.
+Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi. (Nafas, in arabo, significa "respiro".)
+
+Con Nafas Run Club trovi persone che corrono al tuo ritmo, vicino a casa: dall'alzaia del Naviglio Grande all'Idroscalo, dal Monte Stella al Parco Nord.
 
 • IL TUO RITMO, NON QUELLO DEGLI ALTRI
 Inserisci il ritmo facile e il ritmo maratona: ogni uscita ti dice subito se fa per te ("Il tuo ritmo", "Ritmo vicino", "Fuori ritmo"). Un lungo, una corsa facile e un medio si confrontano con ritmi diversi, come farebbe un allenatore.
@@ -109,7 +111,7 @@ Senza questo passaggio l'app mostra in alto la barra del browser con l'indirizzo
 3. Su Vercel → Settings → Environment Variables aggiungi:
    | Nome | Valore |
    |---|---|
-   | `ANDROID_PACKAGE_NAME` | il Package ID scelto, es. `it.vo2max.app` |
+   | `ANDROID_PACKAGE_NAME` | il Package ID scelto, es. `run.nafas.app` |
    | `ANDROID_SHA256_FINGERPRINTS` | le due impronte, separate da una virgola |
 4. Ripubblica (Deployments → Redeploy) e controlla che `https://<il-tuo-dominio>/.well-known/assetlinks.json`
    mostri il nome del pacchetto e le impronte.

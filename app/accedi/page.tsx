@@ -55,7 +55,7 @@ function Verify() {
     <div className="narrow">
       <header className="page-title"><h1>Ci sei quasi 👟</h1></header>
       <div className="card form">
-        <p className="flush">Premi il pulsante per entrare in vo2max su questo dispositivo.</p>
+        <p className="flush">Premi il pulsante per entrare in Nafas su questo dispositivo.</p>
         <button className="btn btn-primary btn-lg btn-block" onClick={confirm} disabled={busy}>
           {busy ? "Accesso…" : "Accedi"}
         </button>

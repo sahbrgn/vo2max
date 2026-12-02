@@ -1,4 +1,5 @@
 export type ThemeChoice = "dark" | "light" | "auto";
+// Nome storico, lasciato invariato per non perdere la scelta già fatta dagli utenti.
 export const THEME_KEY = "vo2max.theme";
 
 /** Eseguito prima che la pagina compaia, per non mostrare un lampo del tema sbagliato. */

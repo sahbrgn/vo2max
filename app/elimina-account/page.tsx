@@ -46,7 +46,7 @@ export default function DeleteAccountPage() {
           <section className="card">
             <h2 className="flush">Cosa viene cancellato</h2>
             <ul>
-              <li>il tuo indirizzo email e l&apos;accesso a vo2max;</li>
+              <li>il tuo indirizzo email e l&apos;accesso a Nafas;</li>
               <li>il profilo da runner (nome, ritmi, quartiere, gara obiettivo, presentazione);</li>
               <li>le uscite che hai organizzato, comprese quelle future;</li>
               <li>le tue iscrizioni alle uscite e i messaggi che hai scritto nelle chat.</li>

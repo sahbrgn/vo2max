@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../components/AppState";
 import { FilterSheet } from "../components/FilterSheet";
+import { Brand, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
 import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
@@ -35,13 +36,13 @@ export default function HomePage() {
   return (
     <>
       <div className="topbar">
-        <Link href="/" className="brand">
-          vo2<span>max</span>
-        </Link>
+        <Brand />
         <Link href="/profilo" className="icon-btn" aria-label={me ? "Il tuo profilo" : "Accedi"}>
           {me ? initials(me.name) : <Icon name="user" size={20} />}
         </Link>
       </div>
+
+      <p className="tagline">{TAGLINE}</p>
 
       <header className="hello">
         {me ? (

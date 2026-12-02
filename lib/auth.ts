@@ -5,6 +5,7 @@ import { getStore } from "./store";
 import type { Account } from "./store/types";
 import type { Runner } from "./types";
 
+// Nome storico, lasciato invariato: cambiarlo disconnetterebbe tutti gli utenti.
 export const SESSION_COOKIE = "vo2max_session";
 export const SESSION_DAYS = 60;
 export const LOGIN_TOKEN_MINUTES = 20;

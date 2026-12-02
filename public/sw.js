@@ -1,6 +1,6 @@
-// Service worker di vo2max: mostra una pagina "sei offline" quando manca la rete.
+// Service worker di Nafas: mostra una pagina "sei offline" quando manca la rete.
 // Non mette in cache i dati (uscite, chat): devono essere sempre aggiornati.
-const CACHE = "vo2max-v1";
+const CACHE = "nafas-v1";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {

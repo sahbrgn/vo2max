@@ -7,10 +7,10 @@ import { ServiceWorker } from "../components/ServiceWorker";
 import { THEME_SCRIPT } from "../components/theme";
 
 export const metadata: Metadata = {
-  title: "vo2max · Corri insieme a Milano",
-  description: "Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.",
-  applicationName: "vo2max",
-  appleWebApp: { capable: true, title: "vo2max", statusBarStyle: "black-translucent" },
+  title: "Nafas Run Club · Corri insieme a Milano",
+  description: "Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi. Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.",
+  applicationName: "Nafas",
+  appleWebApp: { capable: true, title: "Nafas", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 

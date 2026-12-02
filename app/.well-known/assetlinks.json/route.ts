@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
  * Digital Asset Links: dimostra ad Android che il sito e l'app del Play Store sono dello stesso autore,
  * così l'app si apre a schermo intero senza la barra del browser.
  *
- * ANDROID_PACKAGE_NAME          es. it.vo2max.app
+ * ANDROID_PACKAGE_NAME          es. run.nafas.app
  * ANDROID_SHA256_FINGERPRINTS   impronte SHA-256 dei certificati, separate da virgola
  *                               (Play Console → Integrità app → Firma dell'app)
  */

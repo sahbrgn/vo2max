@@ -34,8 +34,8 @@ function Profile() {
       {!loggedIn ? (
         <>
           <header className="page-title">
-            <h1>Entra in vo2max</h1>
-            <p>Trova gruppi con il tuo ritmo, vicino a casa. Niente password: ti mandiamo un link.</p>
+            <h1>Entra in Nafas</h1>
+            <p>Unisciti a Nafas Run Club: gruppi con il tuo ritmo, vicino a casa. Niente password, ti mandiamo un link.</p>
           </header>
           <LoginForm next={next} />
         </>
