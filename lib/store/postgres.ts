@@ -1,5 +1,17 @@
 import postgres from "postgres";
-import type { Db, GroupDetail, GroupMessage, GroupSummary, Message, Run, Runner, RunType } from "../types";
+import {
+  DEFAULT_NOTIFY,
+  type Db,
+  type GroupDetail,
+  type GroupMessage,
+  type GroupSummary,
+  type Message,
+  type NotifyPrefs,
+  type PushSub,
+  type Run,
+  type Runner,
+  type RunType,
+} from "../types";
 import type { RunInput, RunnerInput } from "../validate";
 import {
   ERR,
@@ -7,7 +19,10 @@ import {
   newId,
   ok,
   runnerFields,
+  weeklyDates,
   type Account,
+  type Participation,
+  type PushTarget,
   type SessionInfo,
   type Store,
   type StoreResult,
@@ -46,7 +61,7 @@ const toGroupMessage = (m: Row): GroupMessage => ({
   at: iso(m.at),
 });
 
-function toRun(r: Row, participants: string[], messages: Message[]): Run {
+function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[]): Run {
   return {
     id: String(r.id),
     title: String(r.title),
@@ -65,6 +80,8 @@ function toRun(r: Row, participants: string[], messages: Message[]): Run {
     noDrop: r.noDrop ? true : undefined,
     sweeperId: opt(r.sweeperId),
     meetingDetail: opt(r.meetingDetail),
+    seriesId: opt(r.seriesId),
+    waitlist: waitlist.length ? waitlist : undefined,
     createdAt: iso(r.createdAt),
     participants,
     messages,
@@ -115,11 +132,14 @@ export class PostgresStore implements Store {
       where run_id in ${sql(ids)}
         and (select count(*) from message_reports r where r.message_id = messages.id) < ${REPORT_HIDE_THRESHOLD}
       order by at, id`;
+    const waits = await sql`
+      select run_id, runner_id from run_waitlist where run_id in ${sql(ids)} order by added_at, runner_id`;
     return rows.map((r) =>
       toRun(
         r,
         parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)),
         msgs.filter((m) => m.runId === r.id).map(toMessage),
+        waits.filter((w) => w.runId === r.id).map((w) => String(w.runnerId)),
       ),
     );
   }
@@ -135,6 +155,10 @@ export class PostgresStore implements Store {
     const runs = await this.sql`
       select * from runs where starts_at > now() - interval '7 days' order by starts_at`;
     return { runners: runners.map(toRunner), runs: await this.runsWithDetails(this.sql, runs) };
+  }
+
+  async getRun(id: string): Promise<Run | null> {
+    return (await this.loadRun(this.sql, id)) ?? null;
   }
 
   async getRunner(id: string): Promise<Runner | null> {
@@ -167,22 +191,35 @@ export class PostgresStore implements Store {
       const [organizer] = await tx`select id, gender from runners where id = ${organizerId}`;
       if (!organizer) return ERR.noProfile();
       if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
-      const id = newId("r");
-      await tx`insert into runs ${tx({ id, ...input, organizerId })}`;
-      await tx`insert into run_participants (run_id, runner_id) values (${id}, ${organizerId})`;
-      return ok(await this.loadRun(tx, id));
+      const { repeatWeeks, ...fields } = input;
+      const dates = weeklyDates(fields.startsAt, repeatWeeks ?? 0);
+      const firstId = newId("r");
+      for (const [i, startsAt] of dates.entries()) {
+        const id = i === 0 ? firstId : newId("r");
+        const seriesId = dates.length > 1 ? firstId : undefined;
+        await tx`insert into runs ${tx({ id, ...fields, startsAt, seriesId, organizerId })}`;
+        await tx`insert into run_participants (run_id, runner_id) values (${id}, ${organizerId})`;
+      }
+      return ok(await this.loadRun(tx, firstId));
     }) as Promise<StoreResult<Run>>;
   }
 
-  async deleteRun(runId: string, runnerId: string): Promise<StoreResult<null>> {
-    const [run] = await this.sql`select organizer_id from runs where id = ${runId}`;
-    if (!run) return ERR.runNotFound();
-    if (run.organizerId !== runnerId) return ERR.notOrganizer();
-    await this.sql`delete from runs where id = ${runId}`;
-    return ok(null);
+  async deleteRun(runId: string, runnerId: string, scope: "one" | "series" = "one"): Promise<StoreResult<Run[]>> {
+    return this.sql.begin(async (tx) => {
+      const [run] = await tx`select organizer_id, series_id, starts_at from runs where id = ${runId}`;
+      if (!run) return ERR.runNotFound();
+      if (run.organizerId !== runnerId) return ERR.notOrganizer();
+      const rows =
+        scope === "series" && run.seriesId
+          ? await tx`select * from runs where series_id = ${run.seriesId} and starts_at >= ${run.startsAt} order by starts_at`
+          : await tx`select * from runs where id = ${runId}`;
+      const gone = await this.runsWithDetails(tx, rows);
+      await tx`delete from runs where id in ${tx(gone.map((r) => r.id))}`;
+      return ok(gone);
+    }) as Promise<StoreResult<Run[]>>;
   }
 
-  async setParticipation(runId: string, runnerId: string, action: "join" | "leave"): Promise<StoreResult<Run>> {
+  async setParticipation(runId: string, runnerId: string, action: Participation): Promise<StoreResult<Run>> {
     return this.sql.begin(async (tx) => {
       // Blocca la riga: due iscrizioni simultanee non possono superare i posti.
       const [run] = await tx`select * from runs where id = ${runId} for update`;
@@ -193,8 +230,17 @@ export class PostgresStore implements Store {
 
       if (action === "leave") {
         if (run.organizerId === runnerId) return ERR.organizerLeave();
-        await tx`delete from run_participants where run_id = ${runId} and runner_id = ${runnerId}`;
+        const left = await tx`delete from run_participants where run_id = ${runId} and runner_id = ${runnerId} returning 1`;
+        await tx`delete from run_waitlist where run_id = ${runId} and runner_id = ${runnerId}`;
         await tx`update runs set sweeper_id = null where id = ${runId} and sweeper_id = ${runnerId}`;
+        if (left.length) {
+          // Si è liberato un posto: entra il primo della lista d'attesa.
+          const [next] = await tx`
+            delete from run_waitlist where run_id = ${runId} and runner_id = (
+              select runner_id from run_waitlist where run_id = ${runId} order by added_at, runner_id limit 1)
+            returning runner_id`;
+          if (next) await tx`insert into run_participants (run_id, runner_id) values (${runId}, ${next.runnerId})`;
+        }
         return ok(await this.loadRun(tx, runId));
       }
 
@@ -206,8 +252,15 @@ export class PostgresStore implements Store {
       const [blockedBy] = await tx`
         select 1 from blocks where blocker_id = ${run.organizerId} and blocked_id = ${runnerId}`;
       if (blockedBy) return ERR.blockedByOrganizer();
-      if (count >= Number(run.maxParticipants)) return ERR.full();
+      const full = count >= Number(run.maxParticipants);
+      if (action === "wait") {
+        if (!full) return ERR.notFull();
+        await tx`insert into run_waitlist (run_id, runner_id) values (${runId}, ${runnerId}) on conflict do nothing`;
+        return ok(await this.loadRun(tx, runId));
+      }
+      if (full) return ERR.full();
       await tx`insert into run_participants (run_id, runner_id) values (${runId}, ${runnerId})`;
+      await tx`delete from run_waitlist where run_id = ${runId} and runner_id = ${runnerId}`;
       return ok(await this.loadRun(tx, runId));
     }) as Promise<StoreResult<Run>>;
   }
@@ -241,8 +294,12 @@ export class PostgresStore implements Store {
       }
       await tx`delete from runs where id like 'demo-%'`;
       for (const run of db.runs) {
-        const { participants, messages, ...cols } = run;
+        const { participants, messages, waitlist, hasMeetingDetail: _h, ...cols } = run;
         await tx`insert into runs ${tx(cols)}`;
+        for (const [i, w] of (waitlist ?? []).entries()) {
+          const addedAt = new Date(new Date(run.createdAt).getTime() + i * 1000);
+          await tx`insert into run_waitlist ${tx({ runId: run.id, runnerId: w, addedAt })}`;
+        }
         for (const [i, p] of participants.entries()) {
           const joinedAt = new Date(new Date(run.createdAt).getTime() + i * 1000);
           await tx`insert into run_participants ${tx({ runId: run.id, runnerId: p, joinedAt })}`;
@@ -463,6 +520,58 @@ export class PostgresStore implements Store {
     });
   }
 
+  async blockedBy(runnerId: string) {
+    const rows = await this.sql`select blocker_id from blocks where blocked_id = ${runnerId}`;
+    return rows.map((r) => String(r.blockerId));
+  }
+
+  // --- Notifiche push e promemoria ---
+
+  async savePushSubscription(runnerId: string, sub: PushSub) {
+    const row = { endpoint: sub.endpoint, runnerId, p256dh: sub.p256dh, auth: sub.auth };
+    await this.sql`
+      insert into push_subscriptions ${this.sql(row)}
+      on conflict (endpoint) do update set ${this.sql(row, "runnerId", "p256dh", "auth")}`;
+  }
+
+  async deletePushSubscription(endpoint: string) {
+    await this.sql`delete from push_subscriptions where endpoint = ${endpoint}`;
+  }
+
+  async getNotifyPrefs(runnerId: string) {
+    const [prefs] = await this.sql`select zone, dream, reminder from notify_prefs where runner_id = ${runnerId}`;
+    const [{ n }] = await this.sql`select count(*)::int as n from push_subscriptions where runner_id = ${runnerId}`;
+    return { ...toPrefs(prefs), devices: Number(n) };
+  }
+
+  async setNotifyPrefs(runnerId: string, prefs: NotifyPrefs) {
+    const row = { runnerId, zone: prefs.zone, dream: prefs.dream, reminder: prefs.reminder };
+    await this.sql`
+      insert into notify_prefs ${this.sql(row)}
+      on conflict (runner_id) do update set ${this.sql(row, "zone", "dream", "reminder")}`;
+  }
+
+  async listPushTargets(runnerIds?: string[]): Promise<PushTarget[]> {
+    if (runnerIds && runnerIds.length === 0) return [];
+    const rows = await this.sql`
+      select s.runner_id, s.endpoint, s.p256dh, s.auth, p.zone, p.dream, p.reminder
+      from push_subscriptions s left join notify_prefs p on p.runner_id = s.runner_id
+      ${runnerIds ? this.sql`where s.runner_id in ${this.sql(runnerIds)}` : this.sql``}`;
+    return rows.map((r) => ({
+      runnerId: String(r.runnerId),
+      sub: { endpoint: String(r.endpoint), p256dh: String(r.p256dh), auth: String(r.auth) },
+      prefs: toPrefs(r.zone == null ? undefined : r),
+    }));
+  }
+
+  async takeReminders(from: Date, to: Date): Promise<Run[]> {
+    const rows = await this.sql`
+      update runs set reminded_at = now()
+      where starts_at >= ${from} and starts_at < ${to} and reminded_at is null
+      returning *`;
+    return this.runsWithDetails(this.sql, [...rows]);
+  }
+
   async isDemoRunner(runnerId: string) {
     const [row] = await this.sql`
       select 1 from runners r
@@ -473,6 +582,10 @@ export class PostgresStore implements Store {
   async close(): Promise<void> {
     await this.sql.end({ timeout: 5 });
   }
+}
+
+function toPrefs(r: Row | undefined): NotifyPrefs {
+  return r ? { zone: !!r.zone, dream: !!r.dream, reminder: !!r.reminder } : { ...DEFAULT_NOTIFY };
 }
 
 async function joinGroup(sql: Sql, zoneId: string, runnerId: string) {

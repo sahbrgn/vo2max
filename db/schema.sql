@@ -156,3 +156,37 @@ create table if not exists content_reports (
   primary key (target, reporter_id)
 );
 alter table content_reports enable row level security;
+
+-- Notifiche, promemoria, uscite ricorrenti, lista d'attesa ------------------
+
+alter table runs add column if not exists series_id text;
+alter table runs add column if not exists reminded_at timestamptz;
+create index if not exists runs_series_idx on runs (series_id);
+
+create table if not exists run_waitlist (
+  run_id    text not null references runs (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  added_at  timestamptz not null default now(),
+  primary key (run_id, runner_id)
+);
+
+-- Un abbonamento per dispositivo (browser o app installata).
+create table if not exists push_subscriptions (
+  endpoint   text primary key,
+  runner_id  text not null references runners (id) on delete cascade,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_runner_idx on push_subscriptions (runner_id);
+
+create table if not exists notify_prefs (
+  runner_id text primary key references runners (id) on delete cascade,
+  zone      boolean not null default true,
+  dream     boolean not null default true,
+  reminder  boolean not null default true
+);
+
+alter table run_waitlist enable row level security;
+alter table push_subscriptions enable row level security;
+alter table notify_prefs enable row level security;

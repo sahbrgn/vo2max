@@ -1,14 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "../seed";
-import type { Db, GroupDetail, GroupMessage, GroupSummary, Run, Runner } from "../types";
+import { DEFAULT_NOTIFY, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
   REPORT_HIDE_THRESHOLD,
   newId,
   ok,
   runnerFields,
+  weeklyDates,
   type Account,
+  type Participation,
+  type PushTarget,
   type SessionInfo,
   type Store,
 } from "./types";
@@ -66,9 +69,13 @@ interface FileDb {
   contentReports: ContentReportRow[];
   /** Foto profilo come data URL, per id del runner. */
   avatars: Record<string, string>;
+  pushSubs: (PushSub & { runnerId: string; createdAt: string })[];
+  notifyPrefs: Record<string, NotifyPrefs>;
+  /** Uscite per cui il promemoria è già partito. */
+  reminded: string[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {} };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -119,6 +126,10 @@ export class FileStore implements Store {
     };
   }
 
+  async getRun(id: string) {
+    return (await this.getState()).runs.find((r) => r.id === id) ?? null;
+  }
+
   async getRunner(id: string) {
     return this.read().runners.find((r) => r.id === id) ?? null;
   }
@@ -156,48 +167,73 @@ export class FileStore implements Store {
       const organizer = db.runners.find((r) => r.id === organizerId);
       if (!organizer) return ERR.noProfile();
       if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
-      const run: Run = {
-        id: newId("r"),
-        ...compact(input),
+      const { repeatWeeks, ...fields } = input;
+      const dates = weeklyDates(fields.startsAt, repeatWeeks ?? 0);
+      const firstId = newId("r");
+      const runs: Run[] = dates.map((startsAt, i) => ({
+        id: i === 0 ? firstId : newId("r"),
+        ...compact(fields),
+        startsAt,
+        ...(dates.length > 1 ? { seriesId: firstId } : {}),
         organizerId,
         participants: [organizerId],
         messages: [],
         createdAt: new Date().toISOString(),
-      };
-      db.runs.push(run);
-      return ok(run);
+      }));
+      db.runs.push(...runs);
+      return ok(runs[0]);
     });
   }
 
-  async deleteRun(runId: string, runnerId: string) {
+  async deleteRun(runId: string, runnerId: string, scope: "one" | "series" = "one") {
     return this.update((db) => {
       const run = db.runs.find((r) => r.id === runId);
       if (!run) return ERR.runNotFound();
       if (run.organizerId !== runnerId) return ERR.notOrganizer();
-      db.runs = db.runs.filter((r) => r.id !== runId);
-      return ok(null);
+      const gone = db.runs.filter(
+        (r) => r.id === runId || (scope === "series" && !!run.seriesId && r.seriesId === run.seriesId && r.startsAt >= run.startsAt),
+      );
+      db.runs = db.runs.filter((r) => !gone.includes(r));
+      return ok(gone);
     });
   }
 
-  async setParticipation(runId: string, runnerId: string, action: "join" | "leave") {
+  async setParticipation(runId: string, runnerId: string, action: Participation) {
     return this.update((db) => {
       const run = db.runs.find((r) => r.id === runId);
       if (!run) return ERR.runNotFound();
       const runner = db.runners.find((r) => r.id === runnerId);
       if (!runner) return ERR.noProfile();
       if (new Date(run.startsAt) < new Date()) return ERR.started();
+      const waitlist = run.waitlist ?? [];
+      const done = () => {
+        if (waitlist.length) run.waitlist = waitlist;
+        else delete run.waitlist;
+        return ok(run);
+      };
       if (action === "leave") {
         if (run.organizerId === runnerId) return ERR.organizerLeave();
+        const wasIn = run.participants.includes(runnerId);
         run.participants = run.participants.filter((p) => p !== runnerId);
+        waitlist.splice(0, waitlist.length, ...waitlist.filter((w) => w !== runnerId));
         if (run.sweeperId === runnerId) delete run.sweeperId;
-        return ok(run);
+        // Si è liberato un posto: entra il primo della lista d'attesa.
+        if (wasIn && waitlist.length && run.participants.length < run.maxParticipants) run.participants.push(waitlist.shift()!);
+        return done();
       }
       if (run.participants.includes(runnerId)) return ok(run);
       if (run.womenOnly && runner.gender !== "donna") return ERR.womenOnly();
       if (db.blocks.some((b) => b.blockerId === run.organizerId && b.blockedId === runnerId)) return ERR.blockedByOrganizer();
-      if (run.participants.length >= run.maxParticipants) return ERR.full();
+      const full = run.participants.length >= run.maxParticipants;
+      if (action === "wait") {
+        if (!full) return ERR.notFull();
+        if (!waitlist.includes(runnerId)) waitlist.push(runnerId);
+        return done();
+      }
+      if (full) return ERR.full();
       run.participants.push(runnerId);
-      return ok(run);
+      waitlist.splice(0, waitlist.length, ...waitlist.filter((w) => w !== runnerId));
+      return done();
     });
   }
 
@@ -434,6 +470,7 @@ export class FileStore implements Store {
           .map((r) => ({
             ...r,
             participants: r.participants.filter((p) => p !== rid),
+            ...(r.waitlist ? { waitlist: r.waitlist.filter((w) => w !== rid) } : {}),
             messages: r.messages.filter((m) => m.authorId !== rid),
           }));
         db.groupMembers = db.groupMembers.filter((m) => m.runnerId !== rid);
@@ -443,11 +480,67 @@ export class FileStore implements Store {
         for (const r of db.runs) if (r.sweeperId === rid) delete r.sweeperId;
         db.blocks = db.blocks.filter((b) => b.blockerId !== rid && b.blockedId !== rid);
         delete db.avatars[rid];
+        delete db.notifyPrefs[rid];
+        db.pushSubs = db.pushSubs.filter((s) => s.runnerId !== rid);
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
       }
       db.sessions = db.sessions.filter((s) => s.accountId !== accountId);
       db.loginTokens = db.loginTokens.filter((t) => t.email !== account.email);
       db.accounts = db.accounts.filter((a) => a.id !== accountId);
+    });
+  }
+
+  async blockedBy(runnerId: string) {
+    return this.read()
+      .blocks.filter((b) => b.blockedId === runnerId)
+      .map((b) => b.blockerId);
+  }
+
+  // --- Notifiche push e promemoria ---
+
+  async savePushSubscription(runnerId: string, sub: PushSub) {
+    this.update((db) => {
+      db.pushSubs = db.pushSubs.filter((s) => s.endpoint !== sub.endpoint);
+      db.pushSubs.push({ ...sub, runnerId, createdAt: new Date().toISOString() });
+    });
+  }
+
+  async deletePushSubscription(endpoint: string) {
+    this.update((db) => {
+      db.pushSubs = db.pushSubs.filter((s) => s.endpoint !== endpoint);
+    });
+  }
+
+  async getNotifyPrefs(runnerId: string) {
+    const db = this.read();
+    return { ...(db.notifyPrefs[runnerId] ?? DEFAULT_NOTIFY), devices: db.pushSubs.filter((s) => s.runnerId === runnerId).length };
+  }
+
+  async setNotifyPrefs(runnerId: string, prefs: NotifyPrefs) {
+    this.update((db) => {
+      db.notifyPrefs[runnerId] = { zone: prefs.zone, dream: prefs.dream, reminder: prefs.reminder };
+    });
+  }
+
+  async listPushTargets(runnerIds?: string[]): Promise<PushTarget[]> {
+    const db = this.read();
+    return db.pushSubs
+      .filter((s) => !runnerIds || runnerIds.includes(s.runnerId))
+      .map((s) => ({
+        runnerId: s.runnerId,
+        sub: { endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth },
+        prefs: db.notifyPrefs[s.runnerId] ?? DEFAULT_NOTIFY,
+      }));
+  }
+
+  async takeReminders(from: Date, to: Date) {
+    return this.update((db) => {
+      const due = db.runs.filter((r) => {
+        const t = new Date(r.startsAt);
+        return t >= from && t < to && !db.reminded.includes(r.id);
+      });
+      db.reminded.push(...due.map((r) => r.id));
+      return structuredClone(due);
     });
   }
 

@@ -74,9 +74,12 @@ export function quickFilterToFilters(q: QuickFilter): RunFilters {
 /** Unisce il filtro rapido con quelli del pannello "Filtri" (il pannello vince sugli stessi campi). */
 export function combineFilters(q: QuickFilter, advanced: RunFilters): RunFilters {
   const quick = quickFilterToFilters(q);
+  const { hideFull, ...rest } = advanced;
   return {
     ...quick,
-    ...Object.fromEntries(Object.entries(advanced).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0))),
+    ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0))),
+    // Le uscite al completo si vedono: ci si può mettere in lista d'attesa.
+    includeFull: !hideFull,
   };
 }
 
@@ -89,7 +92,7 @@ export function countAdvanced(f: RunFilters): number {
     (f.area ? 1 : 0) +
     (f.safety?.length ? 1 : 0) +
     (f.maxDistanceFromHome != null ? 1 : 0) +
-    (f.includeFull ? 1 : 0)
+    (f.hideFull ? 1 : 0)
   );
 }
 

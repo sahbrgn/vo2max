@@ -53,9 +53,9 @@ describe("filtri rapidi e pannello", () => {
   });
 
   it("il pannello prevale sul filtro rapido e ignora i campi vuoti", () => {
-    expect(combineFilters("weekend", { types: ["lungo"], weekdays: [] })).toEqual({ weekdays: [6, 0], types: ["lungo"] });
-    expect(combineFilters("vicino", { maxDistanceFromHome: 15 })).toEqual({ maxDistanceFromHome: 15 });
-    expect(countAdvanced({ types: ["easy"], area: "milano", includeFull: true })).toBe(3);
+    expect(combineFilters("weekend", { types: ["lungo"], weekdays: [] })).toEqual({ weekdays: [6, 0], types: ["lungo"], includeFull: true });
+    expect(combineFilters("vicino", { maxDistanceFromHome: 15 })).toEqual({ maxDistanceFromHome: 15, includeFull: true });
+    expect(countAdvanced({ types: ["easy"], area: "milano", hideFull: true })).toBe(3);
     expect(countAdvanced({ types: [] })).toBe(0);
   });
 

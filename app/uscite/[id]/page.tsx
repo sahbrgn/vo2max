@@ -9,11 +9,13 @@ import { formatKm } from "../../../lib/geo";
 import { distanceFromHome, isFull, paceFit, targetPace } from "../../../lib/match";
 import { getMeetingPoint, meetingPointPlace } from "../../../lib/milano";
 import { estimatedMinutes, formatDuration, formatPace } from "../../../lib/pace";
-import { TZ, formatStamp, formatTime } from "../../../lib/time";
+import { TZ, formatDayShort, formatStamp, formatTime } from "../../../lib/time";
 import { endTime } from "../../../lib/ui";
 import { Avatar } from "../../../components/Avatar";
 import { MessageMenu } from "../../../components/MessageMenu";
 import { getDream } from "../../../lib/dreams";
+import { WeatherRow } from "../../../components/Weather";
+import { nextInSeries, seriesLabel, waitPosition } from "../../../lib/series";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 
@@ -71,16 +73,20 @@ export default function RunPage() {
     }
   }
 
-  const join = (action: "join" | "leave") => act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
+  const join = (action: "join" | "leave" | "wait") => act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
+  const waiting = waitPosition(run, me?.id);
+  const waitCount = run.waitlist?.length ?? 0;
+  const nextDates = nextInSeries(runs, run);
   const sweep = (take: boolean) => act(() => call<Run>(`/api/runs/${run.id}/sweeper`, { take }));
   const sweeper = run.sweeperId ? runners.get(run.sweeperId) : undefined;
   const tags = safetyTags(run);
   const locked = womenOnlyLocked(run, me);
 
-  const cancel = () => {
-    if (!confirm("Vuoi annullare l'uscita? I partecipanti non la vedranno più.")) return;
+  const cancel = (all = false) => {
+    const q = all ? "Vuoi annullare questa uscita e tutte le successive della serie?" : "Vuoi annullare l'uscita? Gli iscritti ricevono un avviso.";
+    if (!confirm(q)) return;
     act(async () => {
-      await call(`/api/runs/${run.id}`, {}, "DELETE");
+      await call(`/api/runs/${run.id}${all ? "?serie=1" : ""}`, {}, "DELETE");
       router.push("/");
     });
   };
@@ -233,6 +239,31 @@ export default function RunPage() {
               <small>Durata stimata {formatDuration(minutes)}</small>
             </div>
           </div>
+          <WeatherRow run={run} />
+          {seriesLabel(run) && (
+            <div className="info-row">
+              <span className="option-ico">
+                <Icon name="repeat" size={20} />
+              </span>
+              <div>
+                <b>{seriesLabel(run)}</b>
+                {nextDates.length ? (
+                  <small>
+                    Prossime:{" "}
+                    {nextDates.slice(0, 3).map((r, i) => (
+                      <span key={r.id}>
+                        {i > 0 && ", "}
+                        <Link href={`/uscite/${r.id}`}>{formatDayShort(r.startsAt)}</Link>
+                      </span>
+                    ))}
+                    {nextDates.length > 3 && ` e altre ${nextDates.length - 3}`}
+                  </small>
+                ) : (
+                  <small>È l&apos;ultima data della serie</small>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -317,6 +348,7 @@ export default function RunPage() {
             <b>{who || "Nessun iscritto"}</b>
             <div className="small" style={{ color: free <= 2 ? "var(--warn)" : "var(--ok)" }}>
               {free <= 0 ? "Al completo" : `${free} ${free === 1 ? "posto libero" : "posti liberi"} su ${run.maxParticipants}`}
+              {waitCount > 0 && ` · ${waitCount} in lista d'attesa`}
             </div>
           </div>
         </div>
@@ -386,10 +418,15 @@ export default function RunPage() {
       </section>
 
       {isOrganizer && !past && (
-        <section className="section">
-          <button className="btn btn-danger btn-block" onClick={cancel} disabled={busy}>
-            Annulla l&apos;uscita
+        <section className="section cancel-box">
+          <button className="btn btn-danger btn-block" onClick={() => cancel()} disabled={busy}>
+            {nextDates.length ? "Annulla solo questa data" : "Annulla l'uscita"}
           </button>
+          {nextDates.length > 0 && (
+            <button className="btn btn-block" onClick={() => cancel(true)} disabled={busy}>
+              Annulla questa e le successive
+            </button>
+          )}
         </section>
       )}
 
@@ -435,10 +472,24 @@ export default function RunPage() {
             </button>
             {!me.gender && <p className="hint">Puoi indicarlo nel profilo, resta privato</p>}
           </>
+        ) : waiting ? (
+          <>
+            <button className="btn btn-lg btn-block" onClick={() => join("leave")} disabled={busy}>
+              Esci dalla lista d&apos;attesa
+            </button>
+            <p className="hint">
+              <Icon name="hourglass" size={14} /> Sei {waiting}° in lista: se si libera un posto entri e ti avvisiamo
+            </p>
+          </>
         ) : isFull(run) ? (
-          <button className="btn btn-lg btn-block" disabled>
-            Al completo
-          </button>
+          <>
+            <button className="btn btn-primary btn-lg btn-block" onClick={() => join("wait")} disabled={busy}>
+              {busy ? "Un attimo…" : "Mettimi in lista d'attesa"}
+            </button>
+            <p className="hint">
+              Al completo{waitCount > 0 ? ` · ${waitCount} in attesa` : ""}: se si libera un posto entri in automatico
+            </p>
+          </>
         ) : (
           <>
             <button className="btn btn-primary btn-lg btn-block" onClick={() => join("join")} disabled={busy}>

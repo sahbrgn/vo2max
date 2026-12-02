@@ -62,6 +62,8 @@ export interface RunFilters {
   safety?: SafetyTag[];
   /** Includere le uscite piene. */
   includeFull?: boolean;
+  /** Nell'elenco: nascondere le uscite piene (di base si vedono, c'è la lista d'attesa). */
+  hideFull?: boolean;
   now?: Date;
 }
 

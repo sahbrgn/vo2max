@@ -58,6 +58,15 @@ export default function PrivacyPage() {
           blocchi non riceve alcun avviso.
         </li>
         <li>
+          <strong>Notifiche</strong> (facoltative): se le attivi, salviamo l&apos;indirizzo tecnico fornito dal tuo
+          browser per recapitarle (un abbonamento per dispositivo) e le tue preferenze. Le disattivi quando vuoi dal
+          profilo o dalle impostazioni del telefono.
+        </li>
+        <li>
+          <strong>Lista d&apos;attesa</strong>: le uscite al completo per cui ti metti in attesa, visibili agli altri
+          utenti come le iscrizioni.
+        </li>
+        <li>
           <strong>Dati tecnici</strong>: un cookie di sessione indispensabile per restare collegato e i log tecnici
           dei fornitori di hosting (ad esempio l&apos;indirizzo IP). Non usiamo cookie di profilazione né pubblicità.
         </li>
@@ -87,6 +96,10 @@ export default function PrivacyPage() {
         <li>Supabase Inc. — database, su server nell&apos;Unione Europea (Francoforte).</li>
         <li>Resend — invio delle email di accesso.</li>
         <li>OpenStreetMap — tessere della mappa (ricevono l&apos;indirizzo IP quando apri la mappa).</li>
+        <li>Open-Meteo — previsioni meteo, richieste dal nostro server solo con le coordinate dei punti di ritrovo.</li>
+        <li>
+          Servizi push del tuo browser (Google, Apple, Mozilla o Microsoft) — recapitano le notifiche, se le attivi.
+        </li>
       </ul>
       <p>
         Alcuni fornitori hanno sede negli Stati Uniti: il trasferimento avviene sulla base delle garanzie previste dal
@@ -96,7 +109,7 @@ export default function PrivacyPage() {
       <h2>Per quanto tempo</h2>
       <p>
         Finché hai un account. Le uscite passate restano visibili per 7 giorni. I link di accesso scadono dopo 20
-        minuti e vengono cancellati entro un giorno; le sessioni scadono dopo 60 giorni.
+        minuti e vengono cancellati entro un giorno; le sessioni scadono dopo 60 giorni. Gli abbonamenti alle notifiche si cancellano quando li disattivi o quando il browser li fa scadere.
       </p>
 
       <h2>I tuoi diritti</h2>

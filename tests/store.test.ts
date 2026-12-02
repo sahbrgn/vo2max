@@ -41,7 +41,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       const db = await store.getState();
       expect(db.runners.length).toBeGreaterThanOrEqual(10);
       const demo = db.runs.filter((r) => r.id.startsWith("demo-"));
-      expect(demo).toHaveLength(13);
+      expect(demo).toHaveLength(16);
       const naviglio = demo.find((r) => r.meetingPoint === "darsena")!;
       expect(naviglio.participants[0]).toBe(naviglio.organizerId);
       expect(naviglio.messages).toHaveLength(2);
@@ -340,6 +340,89 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect((await store.reportContent("run", "nessuna", me.id, "Altro")).ok).toBe(false);
     });
 
+    it("lista d'attesa: solo se al completo, e chi si libera fa entrare il primo", async () => {
+      const org = await store.saveRunner(undefined, runner("Org attesa"));
+      const a = await store.saveRunner(undefined, runner("Dentro"));
+      const w1 = await store.saveRunner(undefined, runner("Attesa 1"));
+      const w2 = await store.saveRunner(undefined, runner("Attesa 2"));
+      const created = await store.createRun(org.id, runInput({ maxParticipants: 2 }));
+      if (!created.ok) throw new Error(created.error);
+      const id = created.value.id;
+      expect(await store.setParticipation(id, w1.id, "wait")).toMatchObject({ ok: false, status: 400 });
+      await store.setParticipation(id, a.id, "join");
+      expect(await store.setParticipation(id, w1.id, "join")).toMatchObject({ ok: false, status: 409 });
+      await store.setParticipation(id, w1.id, "wait");
+      const both = await store.setParticipation(id, w2.id, "wait");
+      expect(both.ok && both.value.waitlist).toEqual([w1.id, w2.id]);
+      // Due volte in lista: nessun doppione.
+      const again = await store.setParticipation(id, w2.id, "wait");
+      expect(again.ok && again.value.waitlist).toEqual([w1.id, w2.id]);
+      // Chi è in attesa può uscire dalla lista: nessuno entra al suo posto.
+      const out = await store.setParticipation(id, w2.id, "leave");
+      expect(out.ok && out.value.waitlist).toEqual([w1.id]);
+      expect(out.ok && out.value.participants).toEqual([org.id, a.id]);
+      // Esce un iscritto: entra il primo in attesa.
+      const freed = await store.setParticipation(id, a.id, "leave");
+      if (!freed.ok) throw new Error(freed.error);
+      expect(freed.value.participants).toEqual([org.id, w1.id]);
+      expect(freed.value.waitlist).toBeUndefined();
+      expect((await store.getRun(id))?.participants).toEqual([org.id, w1.id]);
+      expect(await store.getRun("nessuna")).toBeNull();
+    });
+
+    it("uscite ogni settimana: una serie, si annulla una data o tutte le successive", async () => {
+      const org = await store.saveRunner(undefined, runner("Serie"));
+      const created = await store.createRun(org.id, runInput({ repeatWeeks: 4 }));
+      if (!created.ok) throw new Error(created.error);
+      const series = (await store.getState()).runs
+        .filter((r) => r.seriesId === created.value.id)
+        .sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+      expect(series).toHaveLength(4);
+      expect(series[0].id).toBe(created.value.id);
+      expect(new Date(series[1].startsAt).getTime() - new Date(series[0].startsAt).getTime()).toBeGreaterThanOrEqual(7 * 86400_000 - 3600_000);
+      expect(series.every((r) => r.participants.join() === org.id)).toBe(true);
+      const one = await store.deleteRun(series[1].id, org.id);
+      expect(one.ok && one.value.map((r) => r.id)).toEqual([series[1].id]);
+      const rest = await store.deleteRun(series[2].id, org.id, "series");
+      expect(rest.ok && rest.value.map((r) => r.id)).toEqual([series[2].id, series[3].id]);
+      const left = (await store.getState()).runs.filter((r) => r.seriesId === created.value.id);
+      expect(left.map((r) => r.id)).toEqual([series[0].id]);
+      const single = await store.createRun(org.id, runInput());
+      expect(single.ok && single.value.seriesId).toBeUndefined();
+    });
+
+    it("notifiche: abbonamenti, preferenze e promemoria una volta sola", async () => {
+      const me = await store.saveRunner(undefined, runner("Notifiche"));
+      expect(await store.getNotifyPrefs(me.id)).toEqual({ zone: true, dream: true, reminder: true, devices: 0 });
+      const sub = { endpoint: `https://fcm.googleapis.com/fcm/send/${me.id}`, p256dh: "p", auth: "a" };
+      await store.savePushSubscription(me.id, sub);
+      await store.savePushSubscription(me.id, { ...sub, auth: "b" }); // stesso dispositivo: sostituisce
+      await store.setNotifyPrefs(me.id, { zone: false, dream: true, reminder: false });
+      expect(await store.getNotifyPrefs(me.id)).toEqual({ zone: false, dream: true, reminder: false, devices: 1 });
+      const targets = await store.listPushTargets([me.id]);
+      expect(targets).toEqual([{ runnerId: me.id, sub: { ...sub, auth: "b" }, prefs: { zone: false, dream: true, reminder: false } }]);
+      expect((await store.listPushTargets()).some((t) => t.runnerId === me.id)).toBe(true);
+      expect(await store.listPushTargets([])).toEqual([]);
+      await store.deletePushSubscription(sub.endpoint);
+      expect(await store.listPushTargets([me.id])).toEqual([]);
+
+      const start = new Date(Date.now() + 30 * 86400_000);
+      const created = await store.createRun(me.id, runInput({ startsAt: start.toISOString() }));
+      if (!created.ok) throw new Error(created.error);
+      const from = new Date(start.getTime() - 3600_000);
+      const to = new Date(start.getTime() + 3600_000);
+      expect((await store.takeReminders(from, to)).map((r) => r.id)).toContain(created.value.id);
+      expect((await store.takeReminders(from, to)).map((r) => r.id)).not.toContain(created.value.id);
+    });
+
+    it("chi mi ha bloccato (solo per uso interno)", async () => {
+      const a = await store.saveRunner(undefined, runner("Bloccante"));
+      const b = await store.saveRunner(undefined, runner("Bloccata"));
+      await store.setBlock(a.id, b.id, true);
+      expect(await store.blockedBy(b.id)).toEqual([a.id]);
+      expect(await store.blockedBy(a.id)).toEqual([]);
+    });
+
     it("foto profilo", async () => {
       const r = await store.saveRunner(undefined, runner("Foto"));
       expect(await store.getAvatar(r.id)).toBeNull();
@@ -383,7 +466,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       await store.seed(buildSeed());
       const db = await store.getState();
       expect(db.runs.some((r) => r.id === created.value.id)).toBe(true);
-      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(13);
+      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(16);
     });
   });
 }
@@ -401,7 +484,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

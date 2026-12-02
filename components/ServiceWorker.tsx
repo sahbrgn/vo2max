@@ -6,6 +6,7 @@ import { useEffect } from "react";
 export function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    // Registrato anche per ricevere le notifiche push.
     navigator.serviceWorker.register("/sw.js").catch(() => {
       /* non indispensabile: senza, l'app funziona lo stesso */
     });

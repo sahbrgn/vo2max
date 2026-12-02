@@ -10,6 +10,7 @@ import { PhotoBox } from "../../components/PhotoBox";
 import { Avatar } from "../../components/Avatar";
 import { Icon } from "../../components/Icon";
 import { ZoneSelect } from "../../components/ZoneSelect";
+import { NotifyBox } from "../../components/NotifyBox";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
@@ -51,6 +52,7 @@ function Profile() {
           </header>
           {me && <PhotoBox me={me} />}
           <ProfileForm me={me} next={next} />
+          {me && <NotifyBox />}
           {me && <BlockedBox />}
           <AccountBox email={email} demo={demo} />
         </>

@@ -12,6 +12,8 @@ import { Icon } from "./Icon";
 import { JoinButton } from "./JoinButton";
 import { getDream } from "../lib/dreams";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags } from "../lib/safety";
+import { seriesLabel } from "../lib/series";
+import { WeatherChip } from "./Weather";
 
 /** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
 export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
@@ -28,6 +30,7 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
           <Icon name="cal" size={18} />
           {showDay ? `${formatDayShort(run.startsAt)} · ` : ""}
           {formatTime(run.startsAt)}
+          <WeatherChip run={run} />
         </strong>
         {fit ? (
           <FitBadge fit={fit} />
@@ -47,8 +50,13 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
           {me && me.dreamId === run.forRace && " · il tuo sogno"}
         </p>
       )}
-      {safetyTags(run).length > 0 && (
+      {(safetyTags(run).length > 0 || run.seriesId) && (
         <div className="safety-tags">
+          {seriesLabel(run) && (
+            <span className="safety-tag">
+              <Icon name="repeat" size={13} /> {seriesLabel(run)}
+            </span>
+          )}
           {safetyTags(run).map((t) => (
             <span key={t} className="safety-tag">
               <Icon name={SAFETY_ICON[t]} size={13} /> {SAFETY_LABEL[t]}
@@ -75,7 +83,9 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
         </div>
         <div className="stat">
           <span>Posti liberi</span>
-          <b className={free <= 2 ? "urgent" : ""}>{free <= 0 ? "Nessuno" : free <= 2 ? `Ultimi ${free}` : free}</b>
+          <b className={free <= 2 ? "urgent" : ""}>
+            {free <= 0 ? (run.waitlist?.length ? `${run.waitlist.length} in attesa` : "Nessuno") : free <= 2 ? `Ultimi ${free}` : free}
+          </b>
         </div>
       </div>
       <div className="actions">

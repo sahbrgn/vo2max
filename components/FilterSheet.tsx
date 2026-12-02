@@ -133,8 +133,8 @@ export function FilterSheet({
 
         <h3>Altro</h3>
         <label className="check">
-          <input type="checkbox" checked={!!value.includeFull} onChange={(e) => set({ includeFull: e.target.checked || undefined })} />
-          Mostra anche le uscite al completo
+          <input type="checkbox" checked={!!value.hideFull} onChange={(e) => set({ hideFull: e.target.checked || undefined })} />
+          Nascondi le uscite al completo
         </label>
 
         <div className="sheet-foot">

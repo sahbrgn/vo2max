@@ -42,6 +42,7 @@ export default function NewRunPage() {
   const [description, setDescription] = useState("");
   const [forRace, setForRace] = useState<string | null>(null);
   const [meetingDetail, setMeetingDetail] = useState("");
+  const [repeatWeeks, setRepeatWeeks] = useState(0);
   const [beginner, setBeginner] = useState(false);
   const [noDrop, setNoDrop] = useState(false);
   const [womenOnly, setWomenOnly] = useState(false);
@@ -143,6 +144,7 @@ export default function NewRunPage() {
         beginner,
         noDrop: noDrop || beginner,
         womenOnly: womenOnly && me!.gender === "donna",
+        repeatWeeks: repeatWeeks || undefined,
       });
       router.push(`/uscite/${run.id}`);
     } catch (e) {
@@ -220,6 +222,21 @@ export default function NewRunPage() {
               <small>Oppure scegli un altro orario</small>
               <input type="time" value={time} onChange={(e) => setTime(e.target.value)} step={300} />
             </label>
+          </div>
+          <div className="field">
+            <span>Si ripete?</span>
+            <div className="chips wrap">
+              {[0, 4, 8, 12].map((w) => (
+                <button key={w} className={`chip ${repeatWeeks === w ? "on" : ""}`} onClick={() => setRepeatWeeks(w)} aria-pressed={repeatWeeks === w}>
+                  {w === 0 ? "Una volta" : `${w} settimane`}
+                </button>
+              ))}
+            </div>
+            {repeatWeeks > 0 && startsAt && (
+              <small>
+                Ogni {startsAt.toLocaleDateString("it-IT", { timeZone: TZ, weekday: "long" })} alle {time}, per {repeatWeeks} settimane.
+              </small>
+            )}
           </div>
           {pastTime && <p className="error-text flush">Questo orario è già passato: scegline uno più tardi.</p>}
           {startsAt && !pastTime && (
@@ -320,7 +337,12 @@ export default function NewRunPage() {
           <section className="card summary">
             {[
               { ico: "bolt" as IconName, t: type ? RUN_TYPE_LABEL[type] : "", s: `${km} km`, go: 0 },
-              { ico: "cal" as IconName, t: whenLabel.charAt(0).toUpperCase() + whenLabel.slice(1), s: "", go: 1 },
+              {
+                ico: "cal" as IconName,
+                t: whenLabel.charAt(0).toUpperCase() + whenLabel.slice(1),
+                s: repeatWeeks ? `Ogni settimana, per ${repeatWeeks} settimane` : "",
+                go: 1,
+              },
               { ico: "pin" as IconName, t: mp?.name ?? "", s: mp ? meetingPointDetail(mp) : "", go: 2 },
               {
                 ico: "gauge" as IconName,
@@ -433,7 +455,7 @@ export default function NewRunPage() {
             </button>
           ) : (
             <button className="btn btn-primary btn-lg" disabled={!canNext || busy} onClick={publish}>
-              {busy ? "Pubblico…" : "Pubblica l'uscita"}
+              {busy ? "Pubblico…" : repeatWeeks ? `Pubblica ${repeatWeeks} uscite` : "Pubblica l'uscita"}
             </button>
           )}
         </div>

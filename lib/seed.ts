@@ -1,5 +1,5 @@
 import { getDream } from "./dreams";
-import { romeDayAt } from "./time";
+import { fromRome, romeDayAt, romeParts } from "./time";
 import type { Db, Run, Runner } from "./types";
 
 /** Dati dimostrativi: runner e uscite di Milano nelle prossime due settimane. */
@@ -265,6 +265,28 @@ export function buildSeed(now = new Date()): Db {
   for (const run of runs) {
     const match = SAFETY.find(([t]) => run.title.includes(t));
     if (match) Object.assign(run, match[1]);
+  }
+
+  // Lista d'attesa: le ripetute al Monte Stella sono al completo.
+  const stella = runs.find((r) => r.title.includes("Monte Stella"));
+  if (stella) {
+    stella.maxParticipants = stella.participants.length;
+    stella.waitlist = ["u-elena"];
+  }
+  // Un'uscita che si ripete ogni settimana.
+  const weekly = runs.find((r) => r.title.includes("Biblioteca degli Alberi"));
+  if (weekly) {
+    weekly.seriesId = weekly.id;
+    for (const w of [1, 2, 3]) {
+      const p = romeParts(new Date(weekly.startsAt));
+      runs.push({
+        ...weekly,
+        id: `${weekly.id}-w${w + 1}`,
+        startsAt: fromRome(p.year, p.month, p.day + 7 * w, p.hour, p.minute).toISOString(),
+        participants: [weekly.organizerId],
+        messages: [],
+      });
+    }
   }
 
   // Qualche messaggio nei gruppi di zona.

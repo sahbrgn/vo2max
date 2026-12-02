@@ -63,10 +63,32 @@ export interface Run {
   sweeperId?: string;
   /** Punto di ritrovo esatto: lo ricevono solo gli iscritti. */
   meetingDetail?: string;
+  /** Lista d'attesa, in ordine: se si libera un posto entra il primo. */
+  waitlist?: string[];
+  /** Uscite ripetute ogni settimana: hanno tutte lo stesso id di serie. */
+  seriesId?: string;
   /** Vero quando c'è un punto esatto ma chi guarda non è iscritto. */
   hasMeetingDetail?: boolean;
   messages: Message[];
   createdAt: string;
+}
+
+/** Preferenze delle notifiche push (la lista d'attesa e gli annullamenti arrivano sempre). */
+export interface NotifyPrefs {
+  /** Nuove uscite vicino alla mia zona. */
+  zone: boolean;
+  /** Nuove uscite di preparazione per il mio sogno. */
+  dream: boolean;
+  /** Promemoria il giorno prima delle mie uscite. */
+  reminder: boolean;
+}
+
+export const DEFAULT_NOTIFY: NotifyPrefs = { zone: true, dream: true, reminder: true };
+
+export interface PushSub {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
 }
 
 export interface Db {

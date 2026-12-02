@@ -41,7 +41,12 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
   };
 }
 
-export type RunInput = Pick<
+export type RunInput = RunFields & {
+  /** Ripeti ogni settimana per questo numero di settimane (0 o assente = una volta). */
+  repeatWeeks?: number;
+};
+
+type RunFields = Pick<
   Run,
   | "title"
   | "type"
@@ -96,6 +101,7 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
       // Le uscite per principianti hanno sempre il badge "Nessuno resta indietro".
       noDrop: body.noDrop === true || body.beginner === true,
       meetingDetail: str(body.meetingDetail, 140) || undefined,
+      repeatWeeks: [4, 8, 12].includes(Number(body.repeatWeeks)) ? Number(body.repeatWeeks) : undefined,
     },
   };
 }

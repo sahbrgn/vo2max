@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Db, GroupDetail, GroupMessage, GroupSummary, Run, Runner } from "../types";
+import type { Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
+import { fromRome, romeParts } from "../time";
 import type { RunInput, RunnerInput } from "../validate";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string; status: number };
@@ -26,6 +27,7 @@ export const ERR = {
   noSweeper: () => fail("Questa uscita non ha un chiudifila.", 400),
   sweeperTaken: () => fail("C'è già un chiudifila.", 409),
   ownContent: () => fail("Non puoi segnalare te stesso.", 400),
+  notFull: () => fail("Ci sono ancora posti: iscriviti.", 400),
 };
 
 /** Un messaggio segnalato da almeno questo numero di persone viene nascosto a tutti. */
@@ -56,9 +58,16 @@ export interface Store {
   getRunner(id: string): Promise<Runner | null>;
   /** Aggiorna il profilo `id`, oppure ne crea uno nuovo collegato all'account. */
   saveRunner(id: string | undefined, input: RunnerInput, accountId?: string): Promise<Runner>;
+  getRun(id: string): Promise<Run | null>;
+  /** Crea l'uscita (con `repeatWeeks` anche le settimane successive, stessa serie). Restituisce la prima. */
   createRun(organizerId: string, input: RunInput): Promise<StoreResult<Run>>;
-  deleteRun(runId: string, runnerId: string): Promise<StoreResult<null>>;
-  setParticipation(runId: string, runnerId: string, action: "join" | "leave"): Promise<StoreResult<Run>>;
+  /** Annulla l'uscita, o con "series" anche le successive della stessa serie. Restituisce le uscite annullate. */
+  deleteRun(runId: string, runnerId: string, scope?: "one" | "series"): Promise<StoreResult<Run[]>>;
+  /**
+   * join / leave, oppure wait (lista d'attesa, solo se è al completo).
+   * leave toglie anche dalla lista d'attesa; se esce un iscritto entra il primo in attesa.
+   */
+  setParticipation(runId: string, runnerId: string, action: Participation): Promise<StoreResult<Run>>;
   addMessage(runId: string, runnerId: string, text: string): Promise<StoreResult<Run>>;
   /** Sostituisce i dati dimostrativi (runner di esempio e uscite `demo-*`). */
   seed(db: Db): Promise<void>;
@@ -93,8 +102,41 @@ export interface Store {
   setAvatar(runnerId: string, dataUrl: string | null): Promise<void>;
   getAvatar(runnerId: string): Promise<string | null>;
 
+  /** Chi ha bloccato questo runner (solo per uso interno: non va mai mostrato). */
+  blockedBy(runnerId: string): Promise<string[]>;
+
+  // --- Notifiche push e promemoria ---
+
+  savePushSubscription(runnerId: string, sub: PushSub): Promise<void>;
+  deletePushSubscription(endpoint: string): Promise<void>;
+  getNotifyPrefs(runnerId: string): Promise<NotifyPrefs & { devices: number }>;
+  setNotifyPrefs(runnerId: string, prefs: NotifyPrefs): Promise<void>;
+  /** Abbonamenti push (di tutti, o solo di questi runner), con le preferenze. */
+  listPushTargets(runnerIds?: string[]): Promise<PushTarget[]>;
+  /** Le uscite che partono tra `from` e `to` non ancora ricordate: le segna come ricordate. */
+  takeReminders(from: Date, to: Date): Promise<Run[]>;
+
   /** Vero se il runner esiste e non appartiene a nessun account (runner di esempio). */
   isDemoRunner(runnerId: string): Promise<boolean>;
+}
+
+export type Participation = "join" | "leave" | "wait";
+
+export interface PushTarget {
+  runnerId: string;
+  sub: PushSub;
+  prefs: NotifyPrefs;
+}
+
+/** Quante volte ripetere un'uscita settimanale: 0 = una volta sola. */
+export const REPEAT_WEEKS = [0, 4, 8, 12] as const;
+
+/** Le date di una serie settimanale, alla stessa ora di Milano (anche col cambio dell'ora legale). */
+export function weeklyDates(startsAt: string, weeks: number): string[] {
+  const p = romeParts(new Date(startsAt));
+  return Array.from({ length: Math.max(1, weeks) }, (_, i) =>
+    fromRome(p.year, p.month, p.day + i * 7, p.hour, p.minute).toISOString(),
+  );
 }
 
 export function newId(prefix: string): string {

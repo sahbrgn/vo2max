@@ -2107,3 +2107,52 @@ details.more summary::-webkit-details-marker {
 .note svg {
   flex-shrink: 0;
 }
+
+/* --- Notifiche, meteo, serie, lista d'attesa ------------------ */
+
+.wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.wx small {
+  font-weight: 500;
+}
+
+.notify-box h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notify-box .check {
+  padding: 8px 0;
+}
+
+.notify-box .check b,
+.notify-box .check small {
+  display: block;
+}
+
+.notify-box .check small {
+  color: var(--muted);
+}
+
+.cancel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.check input[type="checkbox"] {
+  min-height: 0;
+  height: 22px;
+  padding: 0;
+  align-self: center;
+}
