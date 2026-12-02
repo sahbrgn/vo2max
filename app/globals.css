@@ -2271,3 +2271,33 @@ details.more summary::-webkit-details-marker {
 @media (prefers-reduced-motion: reduce) {
   .welcome, .welcome-bubble, .welcome-go, .omino, .omino-wave, .omino-leg-l, .omino-leg-r { animation: none; }
 }
+.omino3d {
+  max-width: 100%;
+  margin-top: -10px;
+  margin-bottom: -16px;
+}
+.omino3d canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
+.welcome-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.welcome-video-on .welcome-inner {
+  position: relative;
+  height: 100%;
+  justify-content: space-between;
+}
+.welcome-video-on .omino-stage {
+  flex: 1;
+}
+.welcome-video-on .welcome-bubble,
+.welcome-video-on .welcome-go {
+  animation-delay: 3.2s;
+}

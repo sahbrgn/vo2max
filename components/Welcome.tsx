@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "./AppState";
+import { Omino3D } from "./Omino3D";
+
+/** Video del benvenuto (es. generato con Kling). Se manca, si usa l'omino 3D disegnato dal browser. */
+const WELCOME_VIDEO = "/benvenuto.mp4";
 
 const FIRST_KEY = "nafas.welcome.first";
 const SESSION_KEY = "nafas.welcome";
@@ -27,6 +31,7 @@ export function Welcome() {
   const [phase, setPhase] = useState<"off" | "on" | "out">("off");
   const [first, setFirst] = useState(false);
   const [pick, setPick] = useState(0);
+  const [video, setVideo] = useState(true);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -78,20 +83,30 @@ export function Welcome() {
 
   return (
     <div
-      className={`welcome ${phase === "out" ? "welcome-out" : ""}`}
+      className={`welcome ${video ? "welcome-video-on" : ""} ${phase === "out" ? "welcome-out" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-hello"
       onClick={close}
     >
+      {video && (
+        <video
+          className="welcome-video"
+          src={WELCOME_VIDEO}
+          autoPlay
+          muted
+          playsInline
+          preload="auto"
+          onError={() => setVideo(false)}
+          aria-hidden
+        />
+      )}
       <div className="welcome-inner" onClick={(e) => e.stopPropagation()}>
         <div className="welcome-bubble">
           <b id="welcome-hello">{hello}</b>
           <p>{line}</p>
         </div>
-        <div className="omino-stage">
-          <Omino />
-        </div>
+        <div className="omino-stage">{!video && <Omino3D fallback={<Omino />} />}</div>
         <button className="btn btn-primary btn-lg welcome-go" onClick={close} autoFocus>
           {first ? "Iniziamo" : "Corriamo"}
         </button>
