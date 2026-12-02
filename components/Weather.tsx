@@ -6,6 +6,9 @@ import { WEATHER_LABEL, weatherKind, type Forecast } from "../lib/weather";
 import { Icon } from "./Icon";
 
 // Una sola richiesta per pagina, condivisa da tutte le schede.
+/** Pagina di 3BMeteo per Milano (tutte le uscite sono in città). */
+const METEO_3B = "https://www.3bmeteo.com/meteo/milano/dettagli_orari";
+
 let cache: Record<string, Forecast> | null = null;
 let pending: Promise<Record<string, Forecast>> | null = null;
 
@@ -57,7 +60,10 @@ export function WeatherRow({ run }: { run: Run }) {
           {WEATHER_LABEL[kind]} · {f.t}°
         </b>
         <small>
-          Pioggia {f.rain}% alla partenza · previsioni Open-Meteo
+          Pioggia {f.rain}% alla partenza ·{" "}
+          <a href={METEO_3B} target="_blank" rel="noopener noreferrer">
+            Vedi su 3BMeteo
+          </a>
         </small>
       </div>
     </div>
