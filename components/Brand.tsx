@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const TAGLINE = "Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi.";
+export const TAGLINE = "Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi.";
 
 /** La scintilla arancio dell'icona. */
 export function Spark({ size = 22 }: { size?: number }) {
