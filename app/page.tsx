@@ -42,7 +42,8 @@ export default function HomePage() {
         </Link>
       </div>
 
-      <p className="tagline">{TAGLINE}</p>
+      {/* Con il profilo la frase sta sotto il nome; senza, è sotto il titolo principale. */}
+      {me && <p className="tagline">{TAGLINE}</p>}
 
       <header className="hello">
         {me ? (
@@ -59,9 +60,10 @@ export default function HomePage() {
         ) : (
           <>
             <h1>
-              Non correre <em>il lungo</em> da solo.
+              Il respiro di chi <em>torna a stupirsi</em>.
             </h1>
-            <p>Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.</p>
+            <p className="hero-quote">{TAGLINE}</p>
+            <p>Con Nafas Run Club trovi runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.</p>
             <Link href="/profilo" className="btn btn-primary btn-lg" style={{ marginTop: 18 }}>
               {loggedIn ? "Completa il tuo profilo" : "Inizia: bastano email e ritmo"}
             </Link>
