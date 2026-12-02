@@ -1,101 +1,106 @@
 /* ============================================================
-   Nafas — tema "alone blu"
-   Scuro predefinito; chiaro scelto dal profilo o automatico
-   (segue il telefono). Colori come variabili, usate ovunque.
+   Nafas — tema bianco e nero
+   Scuro predefinito: nero sfumato verso il grigio scuro.
+   Chiaro (dal profilo o automatico): bianco sfumato verso il grigio chiaro.
+   Colori come variabili, usate ovunque. Nessun colore d'accento.
    ============================================================ */
 
 :root,
 :root[data-theme="dark"] {
-  --bg: #0b0b0e;
-  --surface: #17171c;
-  --surface-2: #212127;
-  --line: #2a2a32;
-  --text: #f4f4f6;
-  --muted: #a5a6b1;
-  --hi: #a9c3ff;
-  --accent: #b9cfff;
-  --accent-press: #9fbcff;
-  --on-accent: #0b1a3d;
-  --badge-bg: rgba(147, 180, 255, 0.16);
-  --badge-text: #c7d8ff;
-  --danger: #ff8f80;
-  --warn: #fdba74;
-  --ok: #86efac;
-  --glow-1: rgba(59, 108, 246, 0.9);
-  --glow-2: rgba(30, 64, 175, 0.75);
-  --nav-bg: rgba(20, 20, 25, 0.88);
+  --bg: #0a0a0b;
+  --surface: #18181a;
+  --surface-2: #232326;
+  --line: #2c2c30;
+  --text: #f5f5f5;
+  --muted: #a3a3a8;
+  --hi: #ffffff;
+  --accent: #f2f2f3;
+  --accent-press: #d9d9dc;
+  --on-accent: #0a0a0b;
+  --badge-bg: rgba(255, 255, 255, 0.12);
+  --badge-text: #f5f5f5;
+  --danger: #ff9b8f;
+  --warn: #f5f5f5;
+  --ok: #d4d4d8;
+  --glow-1: rgba(70, 70, 76, 0.85);
+  --glow-2: rgba(44, 44, 48, 0.7);
+  --nav-bg: rgba(22, 22, 24, 0.9);
+  --nav-on-bg: rgba(255, 255, 255, 0.12);
   --chip-bg: rgba(255, 255, 255, 0.08);
-  --chip-line: rgba(255, 255, 255, 0.14);
+  --chip-line: rgba(255, 255, 255, 0.16);
   --on-glow: #ffffff;
-  --overlay: rgba(0, 0, 0, 0.6);
-  --t-easy: #93c5fd;
-  --t-lungo: #c4b5fd;
-  --t-medio: #fdba74;
-  --t-ripetute: #fda4af;
-  --map-filter: brightness(0.62) invert(1) contrast(2.6) hue-rotate(200deg) saturate(0.35) brightness(0.72);
+  --overlay: rgba(0, 0, 0, 0.62);
+  --t-easy: #f5f5f5;
+  --t-lungo: #bdbdc2;
+  --t-medio: #8e8e94;
+  --t-ripetute: #5f5f66;
+  --map-filter: grayscale(1) invert(1) brightness(0.78) contrast(1.15);
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --bg: #f3f5fa;
+  --bg: #e9e9eb;
   --surface: #ffffff;
-  --surface-2: #eef1f7;
-  --line: #e0e5ee;
-  --text: #121826;
-  --muted: #586174;
-  --hi: #1d4ed8;
-  --accent: #1d4ed8;
-  --accent-press: #1e40af;
+  --surface-2: #f1f1f3;
+  --line: #e0e0e3;
+  --text: #0d0d0f;
+  --muted: #5c5c63;
+  --hi: #0d0d0f;
+  --accent: #141416;
+  --accent-press: #000000;
   --on-accent: #ffffff;
-  --badge-bg: #dde7ff;
-  --badge-text: #1e3a8a;
+  --badge-bg: #0d0d0f;
+  --badge-text: #ffffff;
   --danger: #b42318;
-  --warn: #c2410c;
-  --ok: #15803d;
-  --glow-1: rgba(96, 140, 255, 0.55);
-  --glow-2: rgba(147, 180, 255, 0.55);
-  --nav-bg: rgba(255, 255, 255, 0.92);
-  --chip-bg: rgba(255, 255, 255, 0.78);
-  --chip-line: #d6ddea;
-  --on-glow: #121826;
-  --overlay: rgba(15, 23, 42, 0.45);
-  --t-easy: #1d6fb8;
-  --t-lungo: #6d28d9;
-  --t-medio: #c2410c;
-  --t-ripetute: #be123c;
-  --map-filter: none;
+  --warn: #0d0d0f;
+  --ok: #3f3f46;
+  --glow-1: rgba(255, 255, 255, 1);
+  --glow-2: rgba(246, 246, 247, 1);
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --nav-on-bg: #e4e4e7;
+  --chip-bg: rgba(255, 255, 255, 0.9);
+  --chip-line: #d6d6da;
+  --on-glow: #0d0d0f;
+  --overlay: rgba(10, 10, 11, 0.4);
+  --t-easy: #0d0d0f;
+  --t-lungo: #4a4a50;
+  --t-medio: #85858c;
+  --t-ripetute: #b4b4ba;
+  --map-filter: grayscale(1);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-theme="auto"] {
-    --bg: #f3f5fa;
+    --bg: #e9e9eb;
     --surface: #ffffff;
-    --surface-2: #eef1f7;
-    --line: #e0e5ee;
-    --text: #121826;
-    --muted: #586174;
-    --hi: #1d4ed8;
-    --accent: #1d4ed8;
-    --accent-press: #1e40af;
+    --surface-2: #f1f1f3;
+    --line: #e0e0e3;
+    --text: #0d0d0f;
+    --muted: #5c5c63;
+    --hi: #0d0d0f;
+    --accent: #141416;
+    --accent-press: #000000;
     --on-accent: #ffffff;
-    --badge-bg: #dde7ff;
-    --badge-text: #1e3a8a;
+    --badge-bg: #0d0d0f;
+    --badge-text: #ffffff;
     --danger: #b42318;
-    --warn: #c2410c;
-    --ok: #15803d;
-    --glow-1: rgba(96, 140, 255, 0.55);
-    --glow-2: rgba(147, 180, 255, 0.55);
-    --nav-bg: rgba(255, 255, 255, 0.92);
-    --chip-bg: rgba(255, 255, 255, 0.78);
-    --chip-line: #d6ddea;
-    --on-glow: #121826;
-    --overlay: rgba(15, 23, 42, 0.45);
-    --t-easy: #1d6fb8;
-    --t-lungo: #6d28d9;
-    --t-medio: #c2410c;
-    --t-ripetute: #be123c;
-    --map-filter: none;
+    --warn: #0d0d0f;
+    --ok: #3f3f46;
+    --glow-1: rgba(255, 255, 255, 1);
+    --glow-2: rgba(246, 246, 247, 1);
+    --nav-bg: rgba(255, 255, 255, 0.94);
+    --nav-on-bg: #e4e4e7;
+  --nav-on-bg: #e4e4e7;
+    --chip-bg: rgba(255, 255, 255, 0.9);
+    --chip-line: #d6d6da;
+    --on-glow: #0d0d0f;
+    --overlay: rgba(10, 10, 11, 0.4);
+    --t-easy: #0d0d0f;
+    --t-lungo: #4a4a50;
+    --t-medio: #85858c;
+    --t-ripetute: #b4b4ba;
+    --map-filter: grayscale(1);
     color-scheme: light;
   }
 }
@@ -194,8 +199,8 @@ h3 {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(120% 75% at 15% 0%, var(--glow-1) 0%, transparent 62%),
-    radial-gradient(90% 60% at 100% 0%, var(--glow-2) 0%, transparent 66%),
+    radial-gradient(130% 80% at 15% 0%, var(--glow-1) 0%, transparent 64%),
+    radial-gradient(90% 60% at 100% 0%, var(--glow-2) 0%, transparent 68%),
     linear-gradient(180deg, transparent 0, var(--bg) 100%);
 }
 
@@ -222,35 +227,86 @@ h3 {
   min-height: 44px;
 }
 
-/* Logo: figura che corre + "Nafas" grande + "Run Club" piccolo sotto */
+/* Logo ufficiale: figura a linea singola + "Nafas" + "RUN CLUB" (Outfit) */
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   color: var(--on-glow);
   text-decoration: none;
   min-height: 44px;
 }
 
-.brand-word {
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+}
+
+.logo-word {
   display: flex;
   flex-direction: column;
   line-height: 1;
+  font-family: var(--font-title), system-ui, sans-serif;
 }
 
-.brand-word b {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.brand-word small {
-  margin-top: 3px;
-  font-size: 0.62rem;
+.logo-word b {
+  font-size: 1.4rem;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: -0.02em;
+}
+
+.logo-word small {
+  margin-top: 4px;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: var(--hi);
+  opacity: 0.72;
+}
+
+.logo-lg {
+  gap: 16px;
+}
+
+.logo-lg .logo-word b {
+  font-size: 3rem;
+}
+
+.logo-lg .logo-word small {
+  font-size: 0.95rem;
+  margin-top: 8px;
+}
+
+/* Schermata di avvio */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(180deg, #2a2a2d 0%, #141416 45%, #0a0a0b 100%);
+  transition: opacity 0.4s ease;
+}
+
+.splash-out {
+  opacity: 0;
+}
+
+/* Titoli con il carattere del logo */
+h1,
+h2,
+h3,
+.big-time,
+.day-head strong,
+.stepper output,
+.tiles3 b {
+  font-family: var(--font-title), system-ui, sans-serif;
+}
+
+h1 {
+  font-weight: 700;
 }
 
 /* Frase sotto il nome, nella home */
@@ -301,6 +357,12 @@ h3 {
 
 /* Titolo della home senza profilo: la frase intera di Nafas, mai accorciata.
    Carattere un po' più piccolo del solito e righe bilanciate. */
+.hello .hero-sub {
+  margin-top: 12px;
+  font-size: 1.05rem;
+  opacity: 0.85;
+}
+
 .hello h1.hero-title {
   font-size: clamp(1.5rem, 6.4vw, 2rem);
   line-height: 1.18;
@@ -708,7 +770,7 @@ h3 {
 }
 
 .bottom-nav a[aria-current="page"] .nav-ico {
-  background: var(--badge-bg);
+  background: var(--nav-on-bg);
 }
 
 .nav-ico {
@@ -1010,7 +1072,7 @@ input[aria-invalid="true"] {
 
 .option.on {
   border-color: var(--accent);
-  background: var(--badge-bg);
+  background: var(--nav-on-bg);
 }
 
 .option .tick {
@@ -1280,7 +1342,7 @@ input[aria-invalid="true"] {
 
 .msg.mine {
   align-self: flex-end;
-  background: var(--badge-bg);
+  background: var(--nav-on-bg);
   border-radius: 18px 18px 6px 18px;
 }
 

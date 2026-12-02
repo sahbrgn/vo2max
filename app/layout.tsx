@@ -1,14 +1,24 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppStateProvider } from "../components/AppState";
 import { BottomNav } from "../components/BottomNav";
 import { ServiceWorker } from "../components/ServiceWorker";
+import { Splash } from "../components/Splash";
 import { THEME_SCRIPT } from "../components/theme";
+
+// Carattere del logo e dei titoli (Outfit, licenza SIL OFL: vedi app/fonts/OFL.txt).
+const outfit = localFont({
+  src: "./fonts/Outfit-Variable.woff2",
+  variable: "--font-title",
+  weight: "100 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Nafas Run Club · Corri insieme a Milano",
-  description: "Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi. Trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.",
+  description: "Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi. Trova chi corre verso il tuo stesso sogno.",
   applicationName: "Nafas",
   appleWebApp: { capable: true, title: "Nafas", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
@@ -23,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="it" data-theme="dark" suppressHydrationWarning>
+    <html lang="it" data-theme="dark" className={outfit.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
@@ -33,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="page">{children}</main>
           <BottomNav />
         </AppStateProvider>
+        <Splash />
         <ServiceWorker />
       </body>
     </html>

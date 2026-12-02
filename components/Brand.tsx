@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 export const TAGLINE = "Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi.";
+export const SUBTITLE = "Trova chi corre verso il tuo stesso sogno.";
 
 /** Tratti della figura che corre (riquadro 24×24), condivisi da logo e icone. */
 export const RUNNER_PATHS = [
@@ -11,29 +12,36 @@ export const RUNNER_PATHS = [
   "M11 13.8 Q9.2 17.6 4.8 17.8",
 ];
 
-/** Il simbolo di Nafas: una figura che corre, in arancio. */
-export function RunnerMark({ size = 24, color = "#ff8a3d" }: { size?: number; color?: string }) {
+/** Il simbolo di Nafas: figura che corre a linea singola. Prende il colore del testo. */
+export function RunnerMark({ size = 28, stroke = 1.7 }: { size?: number; stroke?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <circle cx="16" cy="4" r="2.4" fill={color} />
-      <g fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-        {RUNNER_PATHS.map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </g>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="16" cy="4.2" r="2" />
+      {RUNNER_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
 
-/** Logo: figura che corre, "Nafas" grande e "Run Club" più piccolo sotto. */
-export function Brand() {
+/** Logo ufficiale: la figura insieme alla scritta "Nafas Run Club". */
+export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   return (
-    <Link href="/" className="brand" aria-label="Nafas Run Club, torna alle uscite">
-      <RunnerMark size={26} />
-      <span className="brand-word" aria-hidden>
+    <span className={`logo logo-${size}`}>
+      <RunnerMark size={size === "lg" ? 64 : 30} stroke={size === "lg" ? 1.5 : 1.7} />
+      <span className="logo-word">
         <b>Nafas</b>
         <small>Run Club</small>
       </span>
+    </span>
+  );
+}
+
+/** Logo nell'intestazione, con link alla home. */
+export function Brand() {
+  return (
+    <Link href="/" className="brand" aria-label="Nafas Run Club, torna alle uscite">
+      <Logo />
     </Link>
   );
 }
