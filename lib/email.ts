@@ -5,6 +5,8 @@
 export type SendResult = { sent: true } | { sent: false; devLink?: string; error?: string };
 
 export async function sendLoginEmail(to: string, link: string): Promise<SendResult> {
+  // Simbolo come PNG ospitato dall'app: molti programmi di posta non mostrano gli SVG.
+  const mark = `${new URL(link).origin}/email-mark.png`;
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     if (process.env.NODE_ENV !== "production") {
@@ -24,7 +26,7 @@ export async function sendLoginEmail(to: string, link: string): Promise<SendResu
       text: `Ciao!\n\nPer accedere a Nafas Run Club apri questo link (vale 20 minuti, una sola volta):\n${link}\n\nSe non hai chiesto tu l'accesso, ignora questa email.`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#17201d">
   <table role="presentation" style="margin:0 0 18px;border-collapse:collapse"><tr>
-    <td style="font-size:26px;color:#ff7a2e;padding-right:8px;vertical-align:middle">✦</td>
+    <td style="padding-right:10px;vertical-align:middle"><img src="${mark}" width="36" height="36" alt="" style="display:block;border-radius:9px"></td>
     <td style="vertical-align:middle;line-height:1">
       <div style="font-size:24px;font-weight:800;letter-spacing:-0.5px">Nafas</div>
       <div style="font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#1d4ed8;margin-top:3px">Run Club</div>
