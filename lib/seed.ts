@@ -215,5 +215,22 @@ export function buildSeed(now = new Date()): Db {
     }),
   ];
 
-  return { runners, runs };
+  // Qualche messaggio nei gruppi di zona.
+  const g = (id: string, zoneId: string, authorId: string, hoursAgo: number, text: string) => ({
+    id: `demo-g${id}`,
+    zoneId,
+    authorId,
+    text,
+    at: new Date(now.getTime() - hoursAgo * 3600_000).toISOString(),
+  });
+  const groupMessages = [
+    g("1", "navigli", "u-marco", 26, "Ciao a tutti! Domenica lungo sull'alzaia, chi c'è?"),
+    g("2", "navigli", "u-elena", 25, "Io ci sono, ritmo tranquillo però 🙂"),
+    g("3", "navigli", "u-marco", 3, "Ricordo: ritrovo alle 7:50 in Darsena, lato piazza XXIV Maggio."),
+    g("4", "isola", "u-giulia", 20, "Qualcuno corre la sera alla Biblioteca degli Alberi?"),
+    g("5", "isola", "u-chiara", 18, "Io il martedì e il giovedì verso le 18:45!"),
+    g("6", "sesto-san-giovanni", "u-anna", 30, "Sabato giro al Parco di Monza, partenza dalla Villa Reale."),
+  ];
+
+  return { runners, runs, groupMessages };
 }

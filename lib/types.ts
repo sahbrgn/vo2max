@@ -16,6 +16,8 @@ export interface Runner {
   neighborhood: string;
   goalRace?: string;
   bio?: string;
+  /** Presente se il runner ha una foto profilo: cambia a ogni nuova foto (per la cache). */
+  avatarVersion?: string;
   createdAt: string;
 }
 
@@ -50,6 +52,35 @@ export interface Run {
 export interface Db {
   runners: Runner[];
   runs: Run[];
+  /** Solo nei dati dimostrativi: messaggi di esempio nei gruppi di zona. */
+  groupMessages?: GroupMessage[];
+}
+
+/** Messaggio nella chat di un gruppo di zona. */
+export interface GroupMessage {
+  id: string;
+  zoneId: string;
+  authorId: string;
+  text: string;
+  at: string;
+}
+
+/** Riassunto di un gruppo per l'elenco (le zone senza attività non compaiono). */
+export interface GroupSummary {
+  zoneId: string;
+  members: number;
+  isMember: boolean;
+  lastMessage?: { authorId: string; text: string; at: string };
+}
+
+/** Un gruppo aperto: i messaggi arrivano solo a chi ne fa parte. */
+export interface GroupDetail {
+  zoneId: string;
+  members: number;
+  isMember: boolean;
+  /** Alcuni membri, per gli avatar in testata. */
+  sampleMembers: string[];
+  messages: GroupMessage[];
 }
 
 export const RUN_TYPE_LABEL: Record<RunType, string> = {

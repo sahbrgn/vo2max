@@ -6,6 +6,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useApp } from "../../components/AppState";
 import { LoginForm } from "../../components/LoginForm";
 import { PaceInput } from "../../components/PaceInput";
+import { PhotoBox } from "../../components/PhotoBox";
+import { Avatar } from "../../components/Avatar";
 import { ZoneSelect } from "../../components/ZoneSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
@@ -45,7 +47,9 @@ function Profile() {
             <h1>{me ? "Il tuo profilo" : "Crea il tuo profilo"}</h1>
             <p>Ritmo e zona servono a suggerirti i gruppi giusti, vicino a casa.</p>
           </header>
+          {me && <PhotoBox me={me} />}
           <ProfileForm me={me} next={next} />
+          {me && <BlockedBox />}
           <AccountBox email={email} demo={demo} />
         </>
       )}
@@ -255,6 +259,46 @@ function ThemeBox() {
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Utenti bloccati, con la possibilità di sbloccarli. */
+function BlockedBox() {
+  const { blocked, runners, call } = useApp();
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = [...blocked].map((id) => runners.get(id)).filter((r): r is Runner => !!r);
+  return (
+    <section className="card account">
+      <h2 className="flush">Utenti bloccati</h2>
+      {list.length === 0 ? (
+        <p className="muted small">Nessuno. Puoi bloccare qualcuno dal menu ⋯ accanto a un suo messaggio.</p>
+      ) : (
+        <ul className="people">
+          {list.map((r) => (
+            <li key={r.id}>
+              <Avatar runner={r} size={36} />
+              <div style={{ flex: 1 }}>
+                <b>{r.name}</b>
+              </div>
+              <button
+                className="btn btn-sm"
+                disabled={busy === r.id}
+                onClick={async () => {
+                  setBusy(r.id);
+                  try {
+                    await call("/api/blocks", { runnerId: r.id, action: "unblock" });
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                Sblocca
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db, Run, Runner } from "../types";
+import type { Db, GroupDetail, GroupMessage, GroupSummary, Run, Runner } from "../types";
 import type { RunInput, RunnerInput } from "../validate";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string; status: number };
@@ -15,7 +15,15 @@ export const ERR = {
   organizerLeave: () => fail("Sei l'organizzatore: se non puoi esserci, annulla l'uscita.", 400),
   notOrganizer: () => fail("Solo chi ha organizzato l'uscita può annullarla.", 403),
   notParticipant: () => fail("Iscriviti all'uscita per scrivere nella chat.", 403),
+  notMember: () => fail("Unisciti al gruppo per scrivere nella chat.", 403),
+  messageNotFound: () => fail("Messaggio non trovato.", 404),
+  ownMessage: () => fail("Non puoi segnalare un tuo messaggio.", 400),
+  selfBlock: () => fail("Non puoi bloccare te stesso.", 400),
+  runnerNotFound: () => fail("Utente non trovato.", 404),
 };
+
+/** Un messaggio segnalato da almeno questo numero di persone viene nascosto a tutti. */
+export const REPORT_HIDE_THRESHOLD = 3;
 
 /** Un utente registrato con l'email. Il profilo da runner arriva dopo il primo accesso. */
 export interface Account {
@@ -57,8 +65,24 @@ export interface Store {
   createSession(tokenHash: string, who: { accountId?: string; runnerId?: string }, expiresAt: Date): Promise<void>;
   getSession(tokenHash: string): Promise<SessionInfo | null>;
   deleteSession(tokenHash: string): Promise<void>;
-  /** Elimina account, profilo, uscite organizzate, iscrizioni, messaggi e sessioni. */
+  /** Elimina account, profilo, foto, uscite organizzate, iscrizioni, gruppi, messaggi, segnalazioni, blocchi e sessioni. */
   deleteAccount(accountId: string): Promise<void>;
+  // --- Gruppi di zona, segnalazioni, blocchi, foto profilo ---
+
+  /** Riassunto dei gruppi con almeno un membro o un messaggio. */
+  listGroups(viewerId: string | null): Promise<GroupSummary[]>;
+  /** Membri e messaggi di un gruppo. I messaggi solo se `viewerId` è membro, senza quelli degli utenti bloccati. */
+  getGroup(zoneId: string, viewerId: string | null): Promise<GroupDetail>;
+  setGroupMembership(zoneId: string, runnerId: string, action: "join" | "leave"): Promise<StoreResult<null>>;
+  addGroupMessage(zoneId: string, runnerId: string, text: string): Promise<StoreResult<GroupMessage>>;
+  /** Segnala un messaggio di un'uscita o di un gruppo (una volta per persona). */
+  reportMessage(messageId: string, reporterId: string, reason: string): Promise<StoreResult<null>>;
+  setBlock(blockerId: string, blockedId: string, block: boolean): Promise<StoreResult<null>>;
+  /** Utenti bloccati e messaggi segnalati da questo runner, da nascondere solo a lui. */
+  getModeration(runnerId: string): Promise<{ blocked: string[]; reported: string[] }>;
+  setAvatar(runnerId: string, dataUrl: string | null): Promise<void>;
+  getAvatar(runnerId: string): Promise<string | null>;
+
   /** Vero se il runner esiste e non appartiene a nessun account (runner di esempio). */
   isDemoRunner(runnerId: string): Promise<boolean>;
 }

@@ -47,9 +47,11 @@ export default function DeleteAccountPage() {
             <h2 className="flush">Cosa viene cancellato</h2>
             <ul>
               <li>il tuo indirizzo email e l&apos;accesso a Nafas;</li>
-              <li>il profilo da runner (nome, ritmi, quartiere, gara obiettivo, presentazione);</li>
+              <li>il profilo da runner (nome, foto, ritmi, zona, gara obiettivo, presentazione);</li>
               <li>le uscite che hai organizzato, comprese quelle future;</li>
-              <li>le tue iscrizioni alle uscite e i messaggi che hai scritto nelle chat.</li>
+              <li>le tue iscrizioni alle uscite e la partecipazione ai gruppi di zona;</li>
+              <li>tutti i messaggi che hai scritto, nelle chat delle uscite e dei gruppi;</li>
+              <li>le segnalazioni che hai fatto e gli utenti che hai bloccato.</li>
             </ul>
             <p className="muted small flush">
               La cancellazione è immediata e definitiva. Le copie di sicurezza del database vengono sovrascritte entro 30

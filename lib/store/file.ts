@@ -1,8 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "../seed";
-import type { Db, Run, Runner } from "../types";
-import { ERR, newId, ok, runnerFields, type Account, type SessionInfo, type Store } from "./types";
+import type { Db, GroupDetail, GroupMessage, GroupSummary, Run, Runner } from "../types";
+import {
+  ERR,
+  REPORT_HIDE_THRESHOLD,
+  newId,
+  ok,
+  runnerFields,
+  type Account,
+  type SessionInfo,
+  type Store,
+} from "./types";
 
 interface SessionRow {
   tokenHash: string;
@@ -19,11 +28,39 @@ interface TokenRow {
   usedAt?: string;
 }
 
-interface FileDb extends Db {
+interface MemberRow {
+  zoneId: string;
+  runnerId: string;
+  joinedAt: string;
+}
+
+interface ReportRow {
+  messageId: string;
+  reporterId: string;
+  reason: string;
+  at: string;
+}
+
+interface BlockRow {
+  blockerId: string;
+  blockedId: string;
+}
+
+interface FileDb {
+  runners: Runner[];
+  runs: Run[];
   accounts: Account[];
   sessions: SessionRow[];
   loginTokens: TokenRow[];
+  groupMembers: MemberRow[];
+  groupMessages: GroupMessage[];
+  reports: ReportRow[];
+  blocks: BlockRow[];
+  /** Foto profilo come data URL, per id del runner. */
+  avatars: Record<string, string>;
 }
+
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], avatars: {} };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -34,13 +71,14 @@ export class FileStore implements Store {
 
   private read(): FileDb {
     if (!fs.existsSync(this.file)) {
-      const fresh: FileDb = { ...buildSeed(), accounts: [], sessions: [], loginTokens: [] };
+      const fresh: FileDb = { ...structuredClone(EMPTY), runners: [], runs: [] };
+      applySeed(fresh, buildSeed());
       this.write(fresh);
       return fresh;
     }
-    const db = JSON.parse(fs.readFileSync(this.file, "utf8")) as Partial<FileDb> & Db;
-    // File creati da versioni precedenti, senza account.
-    return { ...db, accounts: db.accounts ?? [], sessions: db.sessions ?? [], loginTokens: db.loginTokens ?? [] };
+    const db = JSON.parse(fs.readFileSync(this.file, "utf8")) as Partial<FileDb>;
+    // File creati da versioni precedenti, senza alcune tabelle.
+    return { ...structuredClone(EMPTY), runners: [], runs: [], ...db } as FileDb;
   }
 
   private write(db: FileDb): void {
@@ -57,9 +95,20 @@ export class FileStore implements Store {
     return result;
   }
 
+  /** Messaggi segnalati da abbastanza persone da essere nascosti a tutti. */
+  private hiddenIds(db: FileDb): Set<string> {
+    const count = new Map<string, number>();
+    for (const r of db.reports) count.set(r.messageId, (count.get(r.messageId) ?? 0) + 1);
+    return new Set([...count].filter(([, n]) => n >= REPORT_HIDE_THRESHOLD).map(([id]) => id));
+  }
+
   async getState(): Promise<Db> {
-    const { runners, runs } = this.read();
-    return { runners, runs };
+    const db = this.read();
+    const hidden = this.hiddenIds(db);
+    return {
+      runners: db.runners,
+      runs: db.runs.map((r) => ({ ...r, messages: r.messages.filter((m) => !hidden.has(m.id)) })),
+    };
   }
 
   async getRunner(id: string) {
@@ -71,16 +120,19 @@ export class FileStore implements Store {
     return this.update((db) => {
       const existing = id ? db.runners.find((r) => r.id === id) : undefined;
       if (existing) {
+        const zoneChanged = existing.neighborhood !== input.neighborhood;
         Object.assign(existing, input);
         // In JSON un campo svuotato non va salvato come null.
         if (!existing.goalRace) delete existing.goalRace;
         if (!existing.bio) delete existing.bio;
+        if (zoneChanged) joinGroup(db, input.neighborhood, existing.id);
         return existing;
       }
       const created: Runner = { id: newId("u"), ...input, createdAt: new Date().toISOString() };
       if (!created.goalRace) delete created.goalRace;
       if (!created.bio) delete created.bio;
       db.runners.push(created);
+      joinGroup(db, created.neighborhood, created.id);
       const account = accountId ? db.accounts.find((a) => a.id === accountId) : undefined;
       if (account) account.runnerId = created.id;
       return created;
@@ -142,11 +194,117 @@ export class FileStore implements Store {
   }
 
   async seed(seed: Db) {
-    this.update((db) => {
-      const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
-      db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
-      db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs];
+    this.update((db) => applySeed(db, seed));
+  }
+
+  // --- Gruppi di zona ---
+
+  async listGroups(viewerId: string | null): Promise<GroupSummary[]> {
+    const db = this.read();
+    const hidden = this.hiddenIds(db);
+    const zones = new Set([...db.groupMembers.map((m) => m.zoneId), ...db.groupMessages.map((m) => m.zoneId)]);
+    return [...zones].map((zoneId) => {
+      const members = db.groupMembers.filter((m) => m.zoneId === zoneId);
+      const isMember = !!viewerId && members.some((m) => m.runnerId === viewerId);
+      const last = isMember
+        ? db.groupMessages.filter((m) => m.zoneId === zoneId && !hidden.has(m.id)).sort((a, b) => a.at.localeCompare(b.at)).pop()
+        : undefined;
+      return {
+        zoneId,
+        members: members.length,
+        isMember,
+        lastMessage: last ? { authorId: last.authorId, text: last.text, at: last.at } : undefined,
+      };
     });
+  }
+
+  async getGroup(zoneId: string, viewerId: string | null): Promise<GroupDetail> {
+    const db = this.read();
+    const members = db.groupMembers.filter((m) => m.zoneId === zoneId).sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
+    const isMember = !!viewerId && members.some((m) => m.runnerId === viewerId);
+    let messages: GroupMessage[] = [];
+    if (isMember) {
+      const hidden = this.hiddenIds(db);
+      const blocked = new Set(db.blocks.filter((b) => b.blockerId === viewerId).map((b) => b.blockedId));
+      const reported = new Set(db.reports.filter((r) => r.reporterId === viewerId).map((r) => r.messageId));
+      messages = db.groupMessages
+        .filter((m) => m.zoneId === zoneId && !hidden.has(m.id) && !blocked.has(m.authorId) && !reported.has(m.id))
+        .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+        .slice(-200);
+    }
+    return { zoneId, members: members.length, isMember, sampleMembers: members.slice(0, 5).map((m) => m.runnerId), messages };
+  }
+
+  async setGroupMembership(zoneId: string, runnerId: string, action: "join" | "leave") {
+    return this.update((db) => {
+      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      if (action === "join") joinGroup(db, zoneId, runnerId);
+      else db.groupMembers = db.groupMembers.filter((m) => !(m.zoneId === zoneId && m.runnerId === runnerId));
+      return ok(null);
+    });
+  }
+
+  async addGroupMessage(zoneId: string, runnerId: string, text: string) {
+    return this.update((db) => {
+      if (!db.groupMembers.some((m) => m.zoneId === zoneId && m.runnerId === runnerId)) return ERR.notMember();
+      const msg: GroupMessage = { id: newId("g"), zoneId, authorId: runnerId, text, at: new Date().toISOString() };
+      db.groupMessages.push(msg);
+      return ok(msg);
+    });
+  }
+
+  // --- Segnalazioni e blocchi ---
+
+  async reportMessage(messageId: string, reporterId: string, reason: string) {
+    return this.update((db) => {
+      const author =
+        db.groupMessages.find((m) => m.id === messageId)?.authorId ??
+        db.runs.flatMap((r) => r.messages).find((m) => m.id === messageId)?.authorId;
+      if (!author) return ERR.messageNotFound();
+      if (author === reporterId) return ERR.ownMessage();
+      if (!db.reports.some((r) => r.messageId === messageId && r.reporterId === reporterId)) {
+        db.reports.push({ messageId, reporterId, reason, at: new Date().toISOString() });
+      }
+      return ok(null);
+    });
+  }
+
+  async setBlock(blockerId: string, blockedId: string, block: boolean) {
+    return this.update((db) => {
+      if (blockerId === blockedId) return ERR.selfBlock();
+      if (!db.runners.some((r) => r.id === blockedId)) return ERR.runnerNotFound();
+      db.blocks = db.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
+      if (block) db.blocks.push({ blockerId, blockedId });
+      return ok(null);
+    });
+  }
+
+  async getModeration(runnerId: string) {
+    const db = this.read();
+    return {
+      blocked: db.blocks.filter((b) => b.blockerId === runnerId).map((b) => b.blockedId),
+      reported: db.reports.filter((r) => r.reporterId === runnerId).map((r) => r.messageId),
+    };
+  }
+
+  // --- Foto profilo ---
+
+  async setAvatar(runnerId: string, dataUrl: string | null) {
+    this.update((db) => {
+      const runner = db.runners.find((r) => r.id === runnerId);
+      if (!runner) return;
+      if (dataUrl) {
+        db.avatars[runnerId] = dataUrl;
+        runner.avatarVersion = String(Date.now());
+      } else {
+        delete db.avatars[runnerId];
+        delete runner.avatarVersion;
+      }
+    });
+  }
+
+  async getAvatar(runnerId: string) {
+    return this.read().avatars[runnerId] ?? null;
   }
 
   // --- Accesso ---
@@ -226,6 +384,11 @@ export class FileStore implements Store {
             participants: r.participants.filter((p) => p !== rid),
             messages: r.messages.filter((m) => m.authorId !== rid),
           }));
+        db.groupMembers = db.groupMembers.filter((m) => m.runnerId !== rid);
+        db.groupMessages = db.groupMessages.filter((m) => m.authorId !== rid);
+        db.reports = db.reports.filter((r) => r.reporterId !== rid);
+        db.blocks = db.blocks.filter((b) => b.blockerId !== rid && b.blockedId !== rid);
+        delete db.avatars[rid];
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
       }
       db.sessions = db.sessions.filter((s) => s.accountId !== accountId);
@@ -238,4 +401,20 @@ export class FileStore implements Store {
     const db = this.read();
     return db.runners.some((r) => r.id === runnerId) && !db.accounts.some((a) => a.runnerId === runnerId);
   }
+}
+
+function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
+  if (!db.groupMembers.some((m) => m.zoneId === zoneId && m.runnerId === runnerId)) {
+    db.groupMembers.push({ zoneId, runnerId, joinedAt: new Date().toISOString() });
+  }
+}
+
+/** Sostituisce i dati dimostrativi: runner di esempio, uscite e messaggi `demo-*`. */
+function applySeed(db: FileDb, seed: Db) {
+  const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
+  db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
+  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs];
+  for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
+  db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];
+  for (const m of seed.groupMessages ?? []) joinGroup(db, m.zoneId, m.authorId);
 }

@@ -169,6 +169,123 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(again.runnerId).toBeUndefined();
     });
 
+    it("gruppi di zona: iscrizione automatica, entrare, uscire, chat solo per i membri", async () => {
+      const r = await store.saveRunner(undefined, { ...runner("Zona"), neighborhood: "isola" });
+      let g = await store.getGroup("isola", r.id);
+      expect(g.isMember).toBe(true);
+      expect(g.messages.map((m) => m.id)).toContain("demo-g4");
+
+      // Chi non è membro vede il numero di membri ma non i messaggi.
+      const out = await store.getGroup("navigli", r.id);
+      expect(out.isMember).toBe(false);
+      expect(out.members).toBeGreaterThan(0);
+      expect(out.messages).toEqual([]);
+      expect(await store.addGroupMessage("navigli", r.id, "ciao")).toMatchObject({ ok: false, status: 403 });
+
+      expect((await store.setGroupMembership("navigli", r.id, "join")).ok).toBe(true);
+      const sent = await store.addGroupMessage("navigli", r.id, "Ci sono anch'io");
+      expect(sent.ok).toBe(true);
+      g = await store.getGroup("navigli", r.id);
+      expect(g.messages.at(-1)?.text).toBe("Ci sono anch'io");
+
+      const list = await store.listGroups(r.id);
+      const nav = list.find((x) => x.zoneId === "navigli")!;
+      expect(nav).toMatchObject({ isMember: true, lastMessage: { text: "Ci sono anch'io" } });
+
+      await store.setGroupMembership("navigli", r.id, "leave");
+      expect((await store.getGroup("navigli", r.id)).isMember).toBe(false);
+
+      // Cambiando zona nel profilo si entra nel nuovo gruppo.
+      await store.saveRunner(r.id, { ...runner("Zona"), neighborhood: "monza" });
+      expect((await store.getGroup("monza", r.id)).isMember).toBe(true);
+    });
+
+    it("segnalazioni: nascoste a chi segnala, a tutti dopo 3 segnalazioni", async () => {
+      const author = await store.saveRunner(undefined, { ...runner("Autore"), neighborhood: "bicocca" });
+      const readers = await Promise.all([1, 2, 3, 4].map((i) => store.saveRunner(undefined, { ...runner(`L${i}`), neighborhood: "bicocca" })));
+      const sent = await store.addGroupMessage("bicocca", author.id, "messaggio sgradito");
+      if (!sent.ok) throw new Error(sent.error);
+      const id = sent.value.id;
+
+      expect(await store.reportMessage(id, author.id, "Altro")).toMatchObject({ ok: false, status: 400 });
+      expect(await store.reportMessage("inesistente", readers[0].id, "Altro")).toMatchObject({ ok: false, status: 404 });
+      expect((await store.reportMessage(id, readers[0].id, "Spam o pubblicità")).ok).toBe(true);
+      expect((await store.reportMessage(id, readers[0].id, "Spam o pubblicità")).ok).toBe(true); // doppia: ignorata
+      expect((await store.getGroup("bicocca", readers[0].id)).messages.some((m) => m.id === id)).toBe(false);
+      expect((await store.getGroup("bicocca", readers[3].id)).messages.some((m) => m.id === id)).toBe(true);
+      expect((await store.getModeration(readers[0].id)).reported).toContain(id);
+
+      await store.reportMessage(id, readers[1].id, "Altro");
+      await store.reportMessage(id, readers[2].id, "Altro");
+      expect((await store.getGroup("bicocca", readers[3].id)).messages.some((m) => m.id === id)).toBe(false);
+      expect((await store.getGroup("bicocca", author.id)).messages.some((m) => m.id === id)).toBe(false);
+    });
+
+    it("segnalazioni anche nelle chat delle uscite", async () => {
+      const org = await store.saveRunner(undefined, runner("Org chat"));
+      const others = await Promise.all([1, 2, 3].map((i) => store.saveRunner(undefined, runner(`C${i}`))));
+      const created = await store.createRun(org.id, runInput({ maxParticipants: 10 }));
+      if (!created.ok) throw new Error(created.error);
+      const run = created.value;
+      const sent = await store.addMessage(run.id, org.id, "da nascondere");
+      if (!sent.ok) throw new Error(sent.error);
+      const msgId = sent.value.messages.at(-1)!.id;
+      for (const o of others) expect((await store.reportMessage(msgId, o.id, "Altro")).ok).toBe(true);
+      const state = await store.getState();
+      expect(state.runs.find((r) => r.id === run.id)!.messages.some((m) => m.id === msgId)).toBe(false);
+    });
+
+    it("blocco: i messaggi dell'utente bloccato spariscono solo per chi blocca", async () => {
+      const a = await store.saveRunner(undefined, { ...runner("A blocco"), neighborhood: "lambrate" });
+      const b = await store.saveRunner(undefined, { ...runner("B blocco"), neighborhood: "lambrate" });
+      const c = await store.saveRunner(undefined, { ...runner("C blocco"), neighborhood: "lambrate" });
+      await store.addGroupMessage("lambrate", b.id, "messaggio di B");
+      expect(await store.setBlock(a.id, a.id, true)).toMatchObject({ ok: false, status: 400 });
+      expect(await store.setBlock(a.id, "nessuno", true)).toMatchObject({ ok: false, status: 404 });
+      expect((await store.setBlock(a.id, b.id, true)).ok).toBe(true);
+      expect((await store.getModeration(a.id)).blocked).toEqual([b.id]);
+      expect((await store.getGroup("lambrate", a.id)).messages.some((m) => m.authorId === b.id)).toBe(false);
+      expect((await store.getGroup("lambrate", c.id)).messages.some((m) => m.authorId === b.id)).toBe(true);
+      await store.setBlock(a.id, b.id, false);
+      expect((await store.getGroup("lambrate", a.id)).messages.some((m) => m.authorId === b.id)).toBe(true);
+    });
+
+    it("foto profilo", async () => {
+      const r = await store.saveRunner(undefined, runner("Foto"));
+      expect(await store.getAvatar(r.id)).toBeNull();
+      const img = "data:image/jpeg;base64,AAAA";
+      await store.setAvatar(r.id, img);
+      expect(await store.getAvatar(r.id)).toBe(img);
+      expect((await store.getRunner(r.id))?.avatarVersion).toBeTruthy();
+      // La foto non viaggia con l'elenco dei runner.
+      const inState = (await store.getState()).runners.find((x) => x.id === r.id) as unknown as Record<string, unknown>;
+      expect(inState.avatar).toBeUndefined();
+      await store.setAvatar(r.id, null);
+      expect(await store.getAvatar(r.id)).toBeNull();
+      expect((await store.getRunner(r.id))?.avatarVersion).toBeUndefined();
+    });
+
+    it("eliminare l'account cancella anche messaggi di gruppo, iscrizioni, foto, segnalazioni e blocchi", async () => {
+      const acc = await store.getOrCreateAccount("gruppi-addio@test.it");
+      const me = await store.saveRunner(undefined, { ...runner("Addio gruppi"), neighborhood: "corvetto" }, acc.id);
+      const other = await store.saveRunner(undefined, { ...runner("Resta"), neighborhood: "corvetto" });
+      await store.addGroupMessage("corvetto", me.id, "da cancellare");
+      const keep = await store.addGroupMessage("corvetto", other.id, "resta");
+      if (!keep.ok) throw new Error(keep.error);
+      await store.reportMessage(keep.value.id, me.id, "Altro");
+      await store.setBlock(me.id, other.id, true);
+      await store.setAvatar(me.id, "data:image/png;base64,AAAA");
+
+      await store.deleteAccount(acc.id);
+
+      const g = await store.getGroup("corvetto", other.id);
+      expect(g.messages.map((m) => m.text)).toContain("resta");
+      expect(g.messages.some((m) => m.authorId === me.id)).toBe(false);
+      expect(g.sampleMembers).not.toContain(me.id);
+      expect(await store.getAvatar(me.id)).toBeNull();
+      expect(await store.getModeration(me.id)).toEqual({ blocked: [], reported: [] });
+    });
+
     it("rinfrescare i dati dimostrativi non tocca quelli veri", async () => {
       const org = await store.saveRunner(undefined, runner("Vero"));
       const created = await store.createRun(org.id, runInput());
@@ -194,7 +311,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

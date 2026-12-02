@@ -1,7 +1,17 @@
 import postgres from "postgres";
-import type { Db, Message, Run, Runner, RunType } from "../types";
+import type { Db, GroupDetail, GroupMessage, GroupSummary, Message, Run, Runner, RunType } from "../types";
 import type { RunInput, RunnerInput } from "../validate";
-import { ERR, newId, ok, runnerFields, type Account, type SessionInfo, type Store, type StoreResult } from "./types";
+import {
+  ERR,
+  REPORT_HIDE_THRESHOLD,
+  newId,
+  ok,
+  runnerFields,
+  type Account,
+  type SessionInfo,
+  type Store,
+  type StoreResult,
+} from "./types";
 
 type Sql = postgres.Sql | postgres.TransactionSql;
 type Row = Record<string, unknown>;
@@ -18,9 +28,21 @@ function toRunner(r: Row): Runner {
     neighborhood: String(r.neighborhood),
     goalRace: opt(r.goalRace),
     bio: opt(r.bio),
+    avatarVersion: r.avatarUpdatedAt ? String(new Date(iso(r.avatarUpdatedAt)).getTime()) : undefined,
     createdAt: iso(r.createdAt),
   };
 }
+
+/** Colonne del profilo, senza la foto (che può essere pesante). */
+const RUNNER_COLS = "id, name, easy_pace, marathon_pace, neighborhood, goal_race, bio, avatar_updated_at, created_at";
+
+const toGroupMessage = (m: Row): GroupMessage => ({
+  id: String(m.id),
+  zoneId: String(m.zoneId),
+  authorId: String(m.authorId),
+  text: String(m.text),
+  at: iso(m.at),
+});
 
 function toRun(r: Row, participants: string[], messages: Message[]): Run {
   return {
@@ -82,7 +104,9 @@ export class PostgresStore implements Store {
       where run_id in ${sql(ids)} order by joined_at, runner_id`;
     const msgs = await sql`
       select id, run_id, author_id, text, at from messages
-      where run_id in ${sql(ids)} order by at, id`;
+      where run_id in ${sql(ids)}
+        and (select count(*) from message_reports r where r.message_id = messages.id) < ${REPORT_HIDE_THRESHOLD}
+      order by at, id`;
     return rows.map((r) =>
       toRun(
         r,
@@ -98,7 +122,7 @@ export class PostgresStore implements Store {
   }
 
   async getState(): Promise<Db> {
-    const runners = await this.sql`select * from runners order by created_at, id`;
+    const runners = await this.sql`select ${this.sql.unsafe(RUNNER_COLS)} from runners order by created_at, id`;
     // Le uscite dell'ultima settimana restano visibili, per i link condivisi.
     const runs = await this.sql`
       select * from runs where starts_at > now() - interval '7 days' order by starts_at`;
@@ -106,18 +130,25 @@ export class PostgresStore implements Store {
   }
 
   async getRunner(id: string): Promise<Runner | null> {
-    const [row] = await this.sql`select * from runners where id = ${id}`;
+    const [row] = await this.sql`select ${this.sql.unsafe(RUNNER_COLS)} from runners where id = ${id}`;
     return row ? toRunner(row) : null;
   }
 
   async saveRunner(id: string | undefined, raw: RunnerInput, accountId?: string): Promise<Runner> {
     const input = runnerFields(raw);
-    if (id) {
-      const [row] = await this.sql`update runners set ${this.sql(input)} where id = ${id} returning *`;
-      if (row) return toRunner(row);
-    }
     return this.sql.begin(async (tx) => {
-      const [row] = await tx`insert into runners ${tx({ id: newId("u"), ...input })} returning *`;
+      if (id) {
+        const [before] = await tx`select neighborhood from runners where id = ${id}`;
+        if (before) {
+          const [row] = await tx`update runners set ${tx(input)} where id = ${id}
+            returning ${tx.unsafe(RUNNER_COLS)}`;
+          // Cambiando zona si entra nel gruppo della nuova zona.
+          if (before.neighborhood !== input.neighborhood) await joinGroup(tx, input.neighborhood, id);
+          return toRunner(row);
+        }
+      }
+      const [row] = await tx`insert into runners ${tx({ id: newId("u"), ...input })} returning ${tx.unsafe(RUNNER_COLS)}`;
+      await joinGroup(tx, input.neighborhood, String(row.id));
       if (accountId) await tx`update accounts set runner_id = ${row.id} where id = ${accountId}`;
       return toRunner(row);
     }) as Promise<Runner>;
@@ -204,7 +235,118 @@ export class PostgresStore implements Store {
           await tx`insert into messages ${tx({ id: m.id, runId: run.id, authorId: m.authorId, text: m.text, at: m.at })}`;
         }
       }
+      for (const r of db.runners) await joinGroup(tx, r.neighborhood, r.id);
+      await tx`delete from group_messages where id like 'demo-%'`;
+      for (const m of db.groupMessages ?? []) {
+        await joinGroup(tx, m.zoneId, m.authorId);
+        await tx`insert into group_messages ${tx({ id: m.id, zoneId: m.zoneId, authorId: m.authorId, text: m.text, at: m.at })}`;
+      }
     });
+  }
+
+  // --- Gruppi di zona ---
+
+  async listGroups(viewerId: string | null): Promise<GroupSummary[]> {
+    const rows = await this.sql`
+      with zones as (
+        select zone_id from group_members union select zone_id from group_messages
+      )
+      select z.zone_id,
+        (select count(*)::int from group_members m where m.zone_id = z.zone_id) as members,
+        exists (select 1 from group_members m where m.zone_id = z.zone_id and m.runner_id = ${viewerId}) as is_member,
+        last.author_id as last_author, last.text as last_text, last.at as last_at
+      from zones z
+      left join lateral (
+        select g.author_id, g.text, g.at from group_messages g
+        where g.zone_id = z.zone_id
+          and (select count(*) from message_reports r where r.message_id = g.id) < ${REPORT_HIDE_THRESHOLD}
+        order by g.at desc, g.id desc limit 1
+      ) last on true`;
+    return rows.map((r) => ({
+      zoneId: String(r.zoneId),
+      members: Number(r.members),
+      isMember: !!r.isMember,
+      lastMessage: r.isMember && r.lastAt ? { authorId: String(r.lastAuthor), text: String(r.lastText), at: iso(r.lastAt) } : undefined,
+    }));
+  }
+
+  async getGroup(zoneId: string, viewerId: string | null): Promise<GroupDetail> {
+    const members = await this.sql`
+      select runner_id from group_members where zone_id = ${zoneId} order by joined_at, runner_id`;
+    const ids = members.map((m) => String(m.runnerId));
+    const isMember = !!viewerId && ids.includes(viewerId);
+    let messages: GroupMessage[] = [];
+    if (isMember) {
+      const rows = await this.sql`
+        select * from (
+          select g.* from group_messages g
+          where g.zone_id = ${zoneId}
+            and (select count(*) from message_reports r where r.message_id = g.id) < ${REPORT_HIDE_THRESHOLD}
+            and not exists (select 1 from message_reports r where r.message_id = g.id and r.reporter_id = ${viewerId})
+            and not exists (select 1 from blocks b where b.blocker_id = ${viewerId} and b.blocked_id = g.author_id)
+          order by g.at desc, g.id desc limit 200
+        ) recent order by at, id`;
+      messages = rows.map(toGroupMessage);
+    }
+    return { zoneId, members: ids.length, isMember, sampleMembers: ids.slice(0, 5), messages };
+  }
+
+  async setGroupMembership(zoneId: string, runnerId: string, action: "join" | "leave"): Promise<StoreResult<null>> {
+    const [runner] = await this.sql`select id from runners where id = ${runnerId}`;
+    if (!runner) return ERR.noProfile();
+    if (action === "join") await joinGroup(this.sql, zoneId, runnerId);
+    else await this.sql`delete from group_members where zone_id = ${zoneId} and runner_id = ${runnerId}`;
+    return ok(null);
+  }
+
+  async addGroupMessage(zoneId: string, runnerId: string, text: string): Promise<StoreResult<GroupMessage>> {
+    const [member] = await this.sql`
+      select 1 from group_members where zone_id = ${zoneId} and runner_id = ${runnerId}`;
+    if (!member) return ERR.notMember();
+    const [row] = await this.sql`
+      insert into group_messages ${this.sql({ id: newId("g"), zoneId, authorId: runnerId, text })} returning *`;
+    return ok(toGroupMessage(row));
+  }
+
+  // --- Segnalazioni e blocchi ---
+
+  async reportMessage(messageId: string, reporterId: string, reason: string): Promise<StoreResult<null>> {
+    const [msg] = await this.sql`
+      select author_id from messages where id = ${messageId}
+      union all select author_id from group_messages where id = ${messageId}`;
+    if (!msg) return ERR.messageNotFound();
+    if (msg.authorId === reporterId) return ERR.ownMessage();
+    await this.sql`
+      insert into message_reports ${this.sql({ messageId, reporterId, reason })} on conflict do nothing`;
+    return ok(null);
+  }
+
+  async setBlock(blockerId: string, blockedId: string, block: boolean): Promise<StoreResult<null>> {
+    if (blockerId === blockedId) return ERR.selfBlock();
+    const [target] = await this.sql`select id from runners where id = ${blockedId}`;
+    if (!target) return ERR.runnerNotFound();
+    if (block) await this.sql`insert into blocks ${this.sql({ blockerId, blockedId })} on conflict do nothing`;
+    else await this.sql`delete from blocks where blocker_id = ${blockerId} and blocked_id = ${blockedId}`;
+    return ok(null);
+  }
+
+  async getModeration(runnerId: string) {
+    const blocked = await this.sql`select blocked_id from blocks where blocker_id = ${runnerId}`;
+    const reported = await this.sql`select message_id from message_reports where reporter_id = ${runnerId}`;
+    return { blocked: blocked.map((b) => String(b.blockedId)), reported: reported.map((r) => String(r.messageId)) };
+  }
+
+  // --- Foto profilo ---
+
+  async setAvatar(runnerId: string, dataUrl: string | null) {
+    await this.sql`
+      update runners set avatar = ${dataUrl}, avatar_updated_at = ${dataUrl ? new Date() : null}
+      where id = ${runnerId}`;
+  }
+
+  async getAvatar(runnerId: string) {
+    const [row] = await this.sql`select avatar from runners where id = ${runnerId}`;
+    return row?.avatar ? String(row.avatar) : null;
   }
 
   // --- Accesso ---
@@ -266,8 +408,8 @@ export class PostgresStore implements Store {
     await this.sql.begin(async (tx) => {
       const [account] = await tx`delete from accounts where id = ${accountId} returning email, runner_id`;
       if (!account) return;
-      // Le sessioni dell'account se ne vanno con lui (cascade); il profilo porta con sé
-      // uscite organizzate, iscrizioni e messaggi.
+      // Le sessioni dell'account se ne vanno con lui (cascade); il profilo (con la foto) porta con sé
+      // uscite organizzate, iscrizioni, gruppi, messaggi, segnalazioni fatte e blocchi.
       if (account.runnerId) await tx`delete from runners where id = ${account.runnerId}`;
       await tx`delete from login_tokens where email = ${account.email}`;
     });
@@ -283,4 +425,8 @@ export class PostgresStore implements Store {
   async close(): Promise<void> {
     await this.sql.end({ timeout: 5 });
   }
+}
+
+async function joinGroup(sql: Sql, zoneId: string, runnerId: string) {
+  await sql`insert into group_members ${sql({ zoneId, runnerId })} on conflict do nothing`;
 }

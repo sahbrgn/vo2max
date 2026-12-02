@@ -5,16 +5,16 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
 
 const ITEMS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Uscite", icon: "list", match: (p) => p === "/" || p.startsWith("/uscite") },
-  { href: "/mappa", label: "Mappa", icon: "map", match: (p) => p.startsWith("/mappa") },
+  { href: "/", label: "Uscite", icon: "list", match: (p) => p === "/" || p.startsWith("/uscite") || p.startsWith("/mappa") },
+  { href: "/gruppi", label: "Gruppi", icon: "group", match: (p) => p.startsWith("/gruppi") },
   { href: "/nuova", label: "Organizza", icon: "plus", match: (p) => p.startsWith("/nuova") },
   { href: "/profilo", label: "Profilo", icon: "user", match: (p) => p.startsWith("/profilo") || p.startsWith("/elimina") },
 ];
 
-/** Barra in basso. Nascosta dove c'è già un pulsante principale fisso (scheda uscita, creazione guidata). */
+/** Barra in basso. Nascosta dove c'è già una barra fissa (scheda uscita, creazione guidata, chat di gruppo). */
 export function BottomNav() {
   const path = usePathname() ?? "/";
-  if (/^\/uscite\/[^/]+/.test(path) || path.startsWith("/nuova")) return null;
+  if (/^\/(uscite|gruppi)\/[^/]+/.test(path) || path.startsWith("/nuova")) return null;
   return (
     <>
       <div className="nav-fade" aria-hidden />

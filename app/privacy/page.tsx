@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Informativa privacy · Nafas Run Clu
 // Da completare prima della pubblicazione: impostare queste variabili su Vercel.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "[Nome e cognome o ragione sociale del titolare]";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_EMAIL || "[email di contatto]";
-const UPDATED = "1 dicembre 2026";
+const UPDATED = "2 dicembre 2026";
 
 export default function PrivacyPage() {
   return (
@@ -35,21 +35,42 @@ export default function PrivacyPage() {
           Milano o comune dell&apos;hinterland (non l&apos;indirizzo), gara obiettivo e presentazione facoltative. Sono visibili agli altri utenti.
         </li>
         <li>
+          <strong>Foto profilo</strong> (facoltativa): la carichi tu, ridotta a una piccola immagine; è visibile agli
+          altri utenti accanto al tuo nome.
+        </li>
+        <li>
           <strong>Attività nell&apos;app</strong>: uscite che organizzi, iscrizioni e messaggi nelle chat delle uscite,
           visibili agli altri utenti.
+        </li>
+        <li>
+          <strong>Gruppi di zona</strong>: i gruppi di cui fai parte (entri in automatico in quello della zona del tuo
+          profilo e puoi uscirne quando vuoi) e i messaggi che scrivi nelle loro chat, visibili solo agli altri membri
+          del gruppo. Il numero di membri di ogni gruppo è visibile a tutti.
+        </li>
+        <li>
+          <strong>Segnalazioni e blocchi</strong>: i messaggi che segnali (con il motivo) e gli utenti che blocchi. Chi
+          blocchi non riceve alcun avviso.
         </li>
         <li>
           <strong>Dati tecnici</strong>: un cookie di sessione indispensabile per restare collegato e i log tecnici
           dei fornitori di hosting (ad esempio l&apos;indirizzo IP). Non usiamo cookie di profilazione né pubblicità.
         </li>
       </ul>
-      <p>Non raccogliamo la tua posizione GPS, contatti, foto o dati di pagamento.</p>
+      <p>Non raccogliamo la tua posizione GPS, i contatti della rubrica, altre foto oltre a quella del profilo, né dati di pagamento.</p>
 
       <h2>Perché e su quale base</h2>
       <p>
         Trattiamo i dati per fornirti il servizio che hai chiesto: trovare e organizzare uscite di corsa di gruppo
         (art. 6.1.b GDPR, esecuzione del servizio). I dati tecnici servono alla sicurezza e al funzionamento
         dell&apos;app (art. 6.1.f, legittimo interesse).
+      </p>
+
+      <h2>Moderazione e sicurezza</h2>
+      <p>
+        Ogni messaggio può essere segnalato. Chi segnala non lo vede più; un messaggio segnalato da 3 persone diverse
+        viene nascosto a tutti. Le segnalazioni possono essere esaminate dal titolare per far rispettare un uso
+        corretto della community, anche limitando l&apos;accesso di chi viola le regole. Per segnalare un problema
+        urgente scrivi a <strong>{CONTACT}</strong>.
       </p>
 
       <h2>A chi li affidiamo</h2>

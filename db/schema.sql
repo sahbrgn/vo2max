@@ -86,3 +86,47 @@ create index if not exists login_tokens_email_idx on login_tokens (email, create
 alter table accounts enable row level security;
 alter table sessions enable row level security;
 alter table login_tokens enable row level security;
+
+-- Foto profilo, gruppi di zona, segnalazioni e blocchi ------------------
+
+alter table runners add column if not exists avatar text;
+alter table runners add column if not exists avatar_updated_at timestamptz;
+
+-- Un gruppo per ogni zona (id della zona, vedi lib/milano.ts).
+create table if not exists group_members (
+  zone_id   text not null,
+  runner_id text not null references runners (id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (zone_id, runner_id)
+);
+
+create table if not exists group_messages (
+  id        text primary key,
+  zone_id   text not null,
+  author_id text not null references runners (id) on delete cascade,
+  text      text not null check (length(text) between 1 and 500),
+  at        timestamptz not null default now()
+);
+
+create index if not exists group_messages_zone_idx on group_messages (zone_id, at);
+
+-- Segnalazioni di messaggi (chat delle uscite o dei gruppi).
+create table if not exists message_reports (
+  message_id  text not null,
+  reporter_id text not null references runners (id) on delete cascade,
+  reason      text not null,
+  at          timestamptz not null default now(),
+  primary key (message_id, reporter_id)
+);
+
+create table if not exists blocks (
+  blocker_id text not null references runners (id) on delete cascade,
+  blocked_id text not null references runners (id) on delete cascade,
+  at         timestamptz not null default now(),
+  primary key (blocker_id, blocked_id)
+);
+
+alter table group_members enable row level security;
+alter table group_messages enable row level security;
+alter table message_reports enable row level security;
+alter table blocks enable row level security;

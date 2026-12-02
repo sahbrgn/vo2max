@@ -22,6 +22,10 @@ in basso (Uscite, Mappa, Organizza, Profilo), schede con giorno e ora, luogo, km
 - **Consigliate per te**: uscite compatibili con il tuo ritmo, ordinate per distanza da casa.
 - **Filtri**: tipo, giorno, fascia oraria, zona (Milano o comuni vicini), distanza da casa, solo gruppi compatibili.
 - **Iscrizione e chat** per ogni uscita.
+- **Gruppi di zona**: uno per ogni quartiere e comune, con chat aggiornata ogni pochi secondi, membri e prossime
+  uscite della zona. Si entra in automatico nel gruppo della propria zona; ci si può unire ad altri o uscirne.
+- **Foto profilo** facoltativa (ridotta nel telefono prima dell'invio).
+- **Sicurezza nelle chat**: segnalazione dei messaggi (nascosti a tutti dopo 3 segnalazioni), blocco degli utenti.
 - **Organizza un'uscita** in 5 passi guidati, con ritmo e titolo proposti in base al profilo.
 - **Mappa dei ritrovi** milanesi (Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana…) con informazioni pratiche: acqua, fondo, illuminazione.
 - **Installabile sul telefono**: icona e apertura a schermo intero con "Aggiungi a schermata Home", pagina "sei offline",

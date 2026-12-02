@@ -7,11 +7,13 @@ export const dynamic = "force-dynamic";
 /** Chi sono: email (se registrato) e profilo da runner. */
 export async function GET() {
   const current = await getCurrent();
+  const moderation = current?.runner ? await getStore().getModeration(current.runner.id) : { blocked: [], reported: [] };
   return NextResponse.json({
     loggedIn: !!current,
     email: current?.account?.email ?? null,
     runner: current?.runner ?? null,
     demo: current?.demo ?? false,
+    ...moderation,
   });
 }
 

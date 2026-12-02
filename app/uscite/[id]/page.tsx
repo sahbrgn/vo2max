@@ -10,13 +10,15 @@ import { distanceFromHome, isFull, paceFit, targetPace } from "../../../lib/matc
 import { getMeetingPoint, meetingPointPlace } from "../../../lib/milano";
 import { estimatedMinutes, formatDuration, formatPace } from "../../../lib/pace";
 import { TZ, formatStamp, formatTime } from "../../../lib/time";
-import { endTime, initials } from "../../../lib/ui";
+import { endTime } from "../../../lib/ui";
+import { Avatar } from "../../../components/Avatar";
+import { MessageMenu } from "../../../components/MessageMenu";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 
 export default function RunPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { runs, runners, me, loading, call } = useApp();
+  const { runs, runners, me, loading, call, blocked, reported } = useApp();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -42,6 +44,8 @@ export default function RunPage() {
     );
 
   const mp = getMeetingPoint(run.meetingPoint);
+  // Nascondo a me i messaggi che ho segnalato e quelli degli utenti che ho bloccato.
+  const chat = run.messages.filter((m) => !blocked.has(m.authorId) && !reported.has(m.id));
   const joined = me ? run.participants.includes(me.id) : false;
   const isOrganizer = me?.id === run.organizerId;
   const past = new Date(run.startsAt) < new Date();
@@ -219,7 +223,7 @@ export default function RunPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div className="avatars">
             {run.participants.slice(0, 4).map((p) => (
-              <span key={p}>{initials(runners.get(p)?.name ?? "?")}</span>
+              <Avatar key={p} runner={runners.get(p)} size={38} />
             ))}
           </div>
           <div>
@@ -237,7 +241,7 @@ export default function RunPage() {
               if (!p) return null;
               return (
                 <li key={pid}>
-                  <span className="avatar">{initials(p.name)}</span>
+                  <Avatar runner={p} size={38} />
                   <div>
                     <b>
                       {p.name}
@@ -263,15 +267,22 @@ export default function RunPage() {
           </h2>
         </div>
         <div className="card chat">
-          {run.messages.length === 0 && <p className="muted small flush">Nessun messaggio. Rompi il ghiaccio!</p>}
-          {run.messages.map((m) => (
-            <div key={m.id} className={`msg ${m.authorId === me?.id ? "mine" : ""}`}>
-              <span className="msg-author">
-                {runners.get(m.authorId)?.name ?? "Runner"} · {formatStamp(m.at)}
-              </span>
-              <p>{m.text}</p>
-            </div>
-          ))}
+          {chat.length === 0 && <p className="muted small flush">Nessun messaggio. Rompi il ghiaccio!</p>}
+          {chat.map((m) => {
+            const author = runners.get(m.authorId);
+            const mine = m.authorId === me?.id;
+            return (
+              <div key={m.id} className={`chat-row ${mine ? "mine" : ""}`}>
+                {!mine && <Avatar runner={author} size={34} />}
+                <div className={`msg ${mine ? "mine" : ""}`}>
+                  {!mine && <span className="msg-author">{author?.name ?? "Runner"}</span>}
+                  <p>{m.text}</p>
+                  <span className="msg-time">{formatStamp(m.at)}</span>
+                </div>
+                {!mine && me && <MessageMenu messageId={m.id} author={author} />}
+              </div>
+            );
+          })}
           {joined || isOrganizer ? (
             <form onSubmit={send} className="chat-form">
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Scrivi al gruppo…" maxLength={500} aria-label="Messaggio" />

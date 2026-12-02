@@ -107,3 +107,25 @@ describe("ritrovi e filtro per zona", () => {
     expect(fuori.map((r) => r.meetingPoint).sort()).toEqual(["idroscalo", "parco-monza", "parco-nord"]);
   });
 });
+
+describe("gruppi di zona", () => {
+  it("uscite della zona: vicine al centro della zona, in ordine di data", async () => {
+    const { zoneRuns } = await import("../lib/groups");
+    const now = new Date("2026-12-01T10:00:00Z");
+    const runs = buildSeed(now).runs;
+    const navigli = zoneRuns(getNeighborhood("navigli")!, runs, now);
+    expect(navigli.map((r) => r.meetingPoint)).toContain("darsena");
+    expect(navigli.every((r) => r.meetingPoint !== "idroscalo")).toBe(true);
+    const monza = zoneRuns(getNeighborhood("monza")!, runs, now);
+    expect(monza.map((r) => r.meetingPoint)).toEqual(["parco-monza"]);
+  });
+
+  it("valida la foto profilo", async () => {
+    const { validAvatar, parseAvatar } = await import("../lib/groups");
+    expect(validAvatar("data:image/jpeg;base64,/9j/AAAA")).toBe(true);
+    expect(validAvatar("data:image/svg+xml;base64,AAAA")).toBe(false);
+    expect(validAvatar("javascript:alert(1)")).toBe(false);
+    expect(validAvatar("data:image/png;base64," + "A".repeat(300_000))).toBe(false);
+    expect(parseAvatar("data:image/png;base64,AAAA").type).toBe("image/png");
+  });
+});

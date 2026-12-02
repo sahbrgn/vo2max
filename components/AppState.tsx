@@ -8,6 +8,8 @@ interface Me {
   email: string | null;
   runner: Runner | null;
   demo: boolean;
+  blocked: string[];
+  reported: string[];
 }
 
 interface AppState {
@@ -20,13 +22,17 @@ interface AppState {
   loggedIn: boolean;
   email: string | null;
   demo: boolean;
+  /** Utenti che ho bloccato: i loro messaggi non li vedo. */
+  blocked: Set<string>;
+  /** Messaggi che ho segnalato: li nascondo subito. */
+  reported: Set<string>;
   refresh: () => Promise<void>;
   /** Invia JSON e aggiorna i dati. Lancia un Error con il messaggio del server. */
   call: <T>(url: string, body?: unknown, method?: string) => Promise<T>;
 }
 
 const Ctx = createContext<AppState | null>(null);
-const NOBODY: Me = { loggedIn: false, email: null, runner: null, demo: false };
+const NOBODY: Me = { loggedIn: false, email: null, runner: null, demo: false, blocked: [], reported: [] };
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<Db | null>(null);
@@ -80,6 +86,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       loggedIn: who.loggedIn,
       email: who.email,
       demo: who.demo,
+      blocked: new Set(who.blocked ?? []),
+      reported: new Set(who.reported ?? []),
       refresh,
       call,
     };

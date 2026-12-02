@@ -1296,8 +1296,13 @@ input[aria-invalid="true"] {
   flex: 0 0 auto;
 }
 
-.avatars span + span {
+.avatars > * + * {
   margin-left: -10px;
+}
+
+.avatar-img {
+  object-fit: cover;
+  padding: 0;
 }
 
 .people {
@@ -1521,4 +1526,294 @@ details.more summary::-webkit-details-marker {
 
 .leaflet-control-attribution {
   font-size: 10px;
+}
+
+
+/* --- Gruppi di zona ---------------------------------------- */
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-btn-avatar {
+  overflow: hidden;
+  padding: 0;
+}
+
+.icon-btn-avatar .avatar {
+  border: none;
+}
+
+.btn-sm {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.search input {
+  border: none;
+  background: transparent;
+  padding-left: 0;
+}
+
+.search input:focus {
+  outline: none;
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.group-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+  min-height: 48px;
+}
+
+.group-badge {
+  flex: 0 0 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.group-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.group-main b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.group-main small {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.group-last {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-time {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.group-head {
+  margin: 18px 0 6px;
+  color: var(--on-glow);
+}
+
+.group-head .kicker {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.group-head h1 {
+  font-size: 2.1rem;
+  margin: 4px 0 10px;
+}
+
+.group-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.group-meta .avatar {
+  border-color: var(--bg);
+}
+
+/* Chat con foto profilo */
+.chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-row.mine {
+  justify-content: flex-end;
+}
+
+.chat-row.cont {
+  margin-top: -6px;
+}
+
+.chat-row .msg {
+  max-width: 78%;
+}
+
+.avatar-gap {
+  flex: 0 0 34px;
+}
+
+.msg-time {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.msg-more {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin-left: -6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.msg-more:hover {
+  opacity: 1;
+  background: var(--surface-2);
+}
+
+.group-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 6px 6px 6px 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.composer input {
+  border: none;
+  background: transparent;
+}
+
+.composer input:focus {
+  outline: none;
+}
+
+.composer-send {
+  flex: 0 0 48px;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+/* Menu di un messaggio (segnala / blocca) e del gruppo */
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+
+.menu-list h2 {
+  margin: 4px 0 4px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.menu-item b {
+  display: block;
+}
+
+.menu-item small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.menu-item.danger {
+  color: var(--danger);
+}
+
+.menu-item.danger small {
+  color: var(--muted);
+}
+
+/* Foto profilo */
+.photo-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.photo-box .avatar {
+  border: 1px solid var(--line);
+}
+
+.photo-actions {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }

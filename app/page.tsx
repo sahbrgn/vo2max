@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../components/AppState";
 import { FilterSheet } from "../components/FilterSheet";
+import { Avatar } from "../components/Avatar";
 import { Brand, SUBTITLE, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
@@ -11,7 +12,7 @@ import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
 import { getMeetingPoint, getNeighborhood } from "../lib/milano";
 import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
-import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, initials, type QuickFilter } from "../lib/ui";
+import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, type QuickFilter } from "../lib/ui";
 
 export default function HomePage() {
   const { runs, me, loggedIn, loading, error } = useApp();
@@ -37,9 +38,14 @@ export default function HomePage() {
     <>
       <div className="topbar">
         <Brand />
-        <Link href="/profilo" className="icon-btn" aria-label={me ? "Il tuo profilo" : "Accedi"}>
-          {me ? initials(me.name) : <Icon name="user" size={20} />}
-        </Link>
+        <div className="topbar-actions">
+          <Link href="/mappa" className="icon-btn" aria-label="Mappa dei ritrovi">
+            <Icon name="map" size={20} />
+          </Link>
+          <Link href="/profilo" className="icon-btn icon-btn-avatar" aria-label={me ? "Il tuo profilo" : "Accedi"}>
+            {me ? <Avatar runner={me} size={42} /> : <Icon name="user" size={20} />}
+          </Link>
+        </div>
       </div>
 
       {/* Con il profilo la frase sta sotto il nome; senza, è sotto il titolo principale. */}
