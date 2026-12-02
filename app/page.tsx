@@ -59,10 +59,9 @@ export default function HomePage() {
           </>
         ) : (
           <>
-            <h1>
-              Il respiro di chi <em>torna a stupirsi</em>.
+            <h1 className="hero-title">
+              Nafas è il respiro di chi si concede, ancora una volta, la possibilità di <em>stupirsi</em>.
             </h1>
-            <p className="hero-quote">{TAGLINE}</p>
             <p>Con Nafas Run Club trovi runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.</p>
             <Link href="/profilo" className="btn btn-primary btn-lg" style={{ marginTop: 18 }}>
               {loggedIn ? "Completa il tuo profilo" : "Inizia: bastano email e ritmo"}

@@ -75,8 +75,6 @@ Testi proposti (modificali come vuoi):
 **Descrizione completa**:
 
 ```
-Il respiro di chi torna a stupirsi.
-
 Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi. (Nafas, in arabo, significa "respiro".)
 
 Con Nafas Run Club trovi persone che corrono al tuo ritmo, vicino a casa: dall'alzaia del Naviglio Grande all'Idroscalo, dal Monte Stella al Parco Nord.
