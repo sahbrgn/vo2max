@@ -32,7 +32,7 @@ export default function DeleteAccountPage() {
 
   return (
     <div className="narrow">
-      <h1>Elimina il tuo account</h1>
+      <header className="page-title"><h1>Elimina il tuo account</h1></header>
 
       {done ? (
         <div className="card form">

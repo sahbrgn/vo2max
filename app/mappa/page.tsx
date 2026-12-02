@@ -13,11 +13,10 @@ export default function MapPage() {
   const { runs, me } = useApp();
   return (
     <>
-      <h1>Mappa dei ritrovi</h1>
-      <p className="muted">
-        I punti più grandi hanno più uscite in programma. Tocca un punto per vedere le uscite e le informazioni
-        pratiche (acqua, fondo, illuminazione).
-      </p>
+      <header className="page-title">
+        <h1>Mappa dei ritrovi</h1>
+        <p>Tocca un punto per vedere le uscite in programma e le info pratiche: acqua, fondo, luce.</p>
+      </header>
       <MapView runs={runs} me={me} />
     </>
   );

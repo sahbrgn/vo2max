@@ -63,7 +63,7 @@ I materiali grafici sono in [`docs/play-store/`](play-store):
 |---|---|
 | Icona 512×512 | [`public/icon-512.png`](../public/icon-512.png) |
 | Grafica in evidenza 1024×500 | `feature-graphic-1024x500.png` |
-| Screenshot del telefono (min. 2) | `screenshot-1-home.png` … `screenshot-5-organizza.png` |
+| Screenshot del telefono (min. 2) | `screenshot-1-home.png`, `screenshot-2-uscita.png`, `screenshot-3-filtri.png`, `screenshot-4-organizza.png`, `screenshot-5-ritrovo.png` |
 
 Testi proposti (modificali come vuoi):
 
@@ -86,7 +86,7 @@ Inserisci il ritmo facile e il ritmo maratona: ogni uscita ti dice subito se fa 
 Lunghi della domenica, corse facili dopo il lavoro, medi e ripetute. Filtra per giorno, orario, tipo di allenamento e distanza da casa.
 
 • ORGANIZZA IN UN MINUTO
-Scegli il punto di ritrovo, la distanza e la fascia di ritmo: si iscrive solo chi sta davvero con il gruppo.
+Una procedura guidata in 5 passi: tipo di allenamento, giorno e ora, ritrovo, distanza e ritmo. Si iscrive solo chi sta davvero con il gruppo.
 
 • LA MAPPA DEI RITROVI DI MILANO
 Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana e altri, con le informazioni che servono a chi corre: acqua, fondo, illuminazione.

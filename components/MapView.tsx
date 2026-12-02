@@ -22,7 +22,7 @@ export default function MapView({ runs, me }: { runs: Run[]; me: Runner | null }
         <CircleMarker
           center={[home.lat, home.lng]}
           radius={8}
-          pathOptions={{ color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.9, weight: 2 }}
+          pathOptions={{ color: "#ffffff", fillColor: "#f59e0b", fillOpacity: 1, weight: 3 }}
         >
           <Popup>
             {home.kind === "comune" ? "Il tuo comune" : "Il tuo quartiere"}: {home.name}
@@ -37,14 +37,14 @@ export default function MapView({ runs, me }: { runs: Run[]; me: Runner | null }
             center={[mp.lat, mp.lng]}
             radius={here.length ? 9 + Math.min(here.length, 4) * 2 : 6}
             pathOptions={{
-              color: "#0f766e",
-              fillColor: here.length ? "#14b8a6" : "#99a3a1",
+              color: "#1e40af",
+              fillColor: here.length ? "#7aa2ff" : "#8a8f9c",
               fillOpacity: 0.85,
               weight: 2,
             }}
           >
             <Popup>
-              <strong>{mp.name}</strong> <span style={{ color: "#666" }}>· {meetingPointPlace(mp)}</span>
+              <strong>{mp.name}</strong> <span style={{ opacity: 0.7 }}>· {meetingPointPlace(mp)}</span>
               <p style={{ margin: "6px 0" }}>{mp.notes}</p>
               {here.length === 0 ? (
                 <em>Nessuna uscita in programma.</em>

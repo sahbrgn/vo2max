@@ -5,6 +5,10 @@ Prototipo che parte da **Milano**.
 
 ## Cosa fa il prototipo
 
+Interfaccia pensata per il telefono: tema scuro con alone blu (chiaro o automatico dal profilo), barra di navigazione
+in basso (Uscite, Mappa, Organizza, Profilo), schede con giorno e ora, luogo, km, ritmo, posti liberi e pulsante
+"Partecipo", uscite raggruppate per giorno, filtri rapidi più un pannello "Filtri", creazione guidata in 5 passi.
+
 - **Accesso senza password** con un link via email; **eliminazione dell'account** dall'app e dal web.
 - **Profilo runner**: ritmo facile, ritmo maratona, zona (15 quartieri di Milano o 26 comuni della prima cintura) e gara obiettivo.
 - **Uscite di gruppo**: easy, lunghi, medi e ripetute, con punto di ritrovo, distanza, fascia di ritmo e posti disponibili.
@@ -12,7 +16,7 @@ Prototipo che parte da **Milano**.
 - **Consigliate per te**: uscite compatibili con il tuo ritmo, ordinate per distanza da casa.
 - **Filtri**: tipo, giorno, fascia oraria, zona (Milano o comuni vicini), distanza da casa, solo gruppi compatibili.
 - **Iscrizione e chat** per ogni uscita.
-- **Organizza un'uscita**, con fascia di ritmo suggerita in base al tuo profilo.
+- **Organizza un'uscita** in 5 passi guidati, con ritmo e titolo proposti in base al profilo.
 - **Mappa dei ritrovi** milanesi (Darsena, Idroscalo, Monte Stella, Parco Nord, Martesana…) con informazioni pratiche: acqua, fondo, illuminazione.
 - **Installabile sul telefono**: icona e apertura a schermo intero con "Aggiungi a schermata Home", pagina "sei offline",
   pronta per il **Google Play Store** (Trusted Web Activity).
@@ -68,6 +72,7 @@ lib/
   time.ts         orari nel fuso Europe/Rome
   validate.ts     validazione degli input delle API
   seed.ts         dati di esempio
+  ui.ts           raggruppamento per giorno, filtri rapidi, titoli proposti
   store/          accesso ai dati: file JSON (sviluppo) o Postgres (produzione)
   auth.ts         sessioni, cookie e link di accesso
   email.ts        invio delle email (Resend)

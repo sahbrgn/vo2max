@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "../../../components/AppState";
-import { FitBadge } from "../../../components/FitBadge";
+import { Icon } from "../../../components/Icon";
 import { formatKm } from "../../../lib/geo";
 import { distanceFromHome, isFull, paceFit, targetPace } from "../../../lib/match";
 import { getMeetingPoint, meetingPointPlace } from "../../../lib/milano";
-import { estimatedMinutes, formatDuration, formatPace, formatPaceRange } from "../../../lib/pace";
-import { formatDateTime, formatStamp } from "../../../lib/time";
+import { estimatedMinutes, formatDuration, formatPace } from "../../../lib/pace";
+import { TZ, formatStamp, formatTime } from "../../../lib/time";
+import { endTime, initials } from "../../../lib/ui";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 
 export default function RunPage() {
@@ -19,15 +20,25 @@ export default function RunPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [shared, setShared] = useState(false);
 
   const run = runs.find((r) => r.id === id);
   if (loading) return <p className="muted">Caricamento…</p>;
   if (!run)
     return (
-      <div className="empty card">
-        <p>Uscita non trovata: forse è stata annullata.</p>
-        <Link href="/">Torna alle uscite</Link>
-      </div>
+      <>
+        <div className="topbar">
+          <Link href="/" className="icon-btn" aria-label="Torna alle uscite">
+            <Icon name="back" />
+          </Link>
+        </div>
+        <div className="card empty" style={{ marginTop: 40 }}>
+          <p className="flush">Uscita non trovata: forse è stata annullata.</p>
+          <Link href="/" className="btn btn-primary">
+            Vedi le altre uscite
+          </Link>
+        </div>
+      </>
     );
 
   const mp = getMeetingPoint(run.meetingPoint);
@@ -36,6 +47,11 @@ export default function RunPage() {
   const past = new Date(run.startsAt) < new Date();
   const fit = me ? paceFit(me, run) : null;
   const dist = me ? distanceFromHome(me, run) : null;
+  const free = run.maxParticipants - run.participants.length;
+  const minutes = estimatedMinutes(run.distanceKm, run.paceMin, run.paceMax);
+  const dayLong = new Date(run.startsAt).toLocaleDateString("it-IT", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
+  const names = run.participants.map((p) => runners.get(p)?.name.split(" ")[0]).filter(Boolean) as string[];
+  const who = names.length <= 2 ? names.join(" e ") : `${names.slice(0, 2).join(", ")} e altri ${names.length - 2}`;
 
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -49,11 +65,10 @@ export default function RunPage() {
     }
   }
 
-  const join = (action: "join" | "leave") =>
-    act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
+  const join = (action: "join" | "leave") => act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
 
   const cancel = () => {
-    if (!confirm("Annullare l'uscita? I partecipanti non la vedranno più.")) return;
+    if (!confirm("Vuoi annullare l'uscita? I partecipanti non la vedranno più.")) return;
     act(async () => {
       await call(`/api/runs/${run.id}`, {}, "DELETE");
       router.push("/");
@@ -69,128 +84,186 @@ export default function RunPage() {
     });
   };
 
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: run!.title, text: `${run!.title} · ${dayLong} ore ${formatTime(run!.startsAt)}`, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        setTimeout(() => setShared(false), 2500);
+      }
+    } catch {
+      /* condivisione annullata */
+    }
+  }
+
   const mapsUrl = mp ? `https://www.openstreetmap.org/?mlat=${mp.lat}&mlon=${mp.lng}#map=17/${mp.lat}/${mp.lng}` : null;
 
   return (
-    <article className="detail">
-      <Link href="/" className="back">
-        ← Uscite
-      </Link>
-      <div className="run-tags">
-        <span className={`tag tag-${run.type}`}>{RUN_TYPE_LABEL[run.type]}</span>
-        {fit && <FitBadge fit={fit} />}
+    <>
+      <div className="topbar">
+        <button className="icon-btn" onClick={() => (history.length > 1 ? router.back() : router.push("/"))} aria-label="Indietro">
+          <Icon name="back" />
+        </button>
+        <button className="icon-btn" onClick={share} aria-label="Condividi">
+          <Icon name="share" size={20} />
+        </button>
       </div>
-      <h1>{run.title}</h1>
-      <p className="lead">{formatDateTime(run.startsAt)}</p>
-
-      <div className="stats-grid">
-        <div className="stat">
-          <span>Distanza</span>
-          <strong>{String(run.distanceKm).replace(".", ",")} km</strong>
-        </div>
-        <div className="stat">
-          <span>Ritmo</span>
-          <strong>{formatPaceRange(run.paceMin, run.paceMax)}</strong>
-        </div>
-        <div className="stat">
-          <span>Durata stimata</span>
-          <strong>{formatDuration(estimatedMinutes(run.distanceKm, run.paceMin, run.paceMax))}</strong>
-        </div>
-        <div className="stat">
-          <span>Posti</span>
-          <strong>
-            {run.participants.length}/{run.maxParticipants}
-          </strong>
-        </div>
-      </div>
-
-      {me && fit && fit !== "perfetto" && (
-        <p className={`note ${fit === "fuori" ? "note-warn" : ""}`}>
-          Per un&apos;uscita di questo tipo il tuo ritmo di riferimento è circa{" "}
-          <strong>{formatPace(targetPace(me, run.type))}/km</strong>.{" "}
-          {fit === "fuori"
-            ? "Il gruppo va a un ritmo piuttosto diverso dal tuo: valuta bene prima di iscriverti."
-            : "Sei poco fuori dalla fascia del gruppo: dovresti riuscire a stare con loro."}
+      {shared && (
+        <p className="note small" role="status" style={{ marginTop: 10 }}>
+          Link copiato: incollalo dove vuoi per invitare qualcuno.
         </p>
       )}
 
-      {run.description && <p className="description">{run.description}</p>}
+      <header className="detail-head">
+        <div className="kicker">
+          <i className={`type-dot t-${run.type}`} />
+          {RUN_TYPE_LABEL[run.type]} · {dayLong}
+        </div>
+        <div className="big-time">{formatTime(run.startsAt)}</div>
+        <h1>{run.title}</h1>
+      </header>
+
+      <div className="tiles3">
+        <div className="tile">
+          <b>{String(run.distanceKm).replace(".", ",")}</b>
+          <span>km</span>
+        </div>
+        <div className="tile">
+          <b className="long">
+            {formatPace(run.paceMin)}–{formatPace(run.paceMax)}
+          </b>
+          <span>min/km</span>
+        </div>
+        <div className="tile">
+          <b style={free <= 2 ? { color: "var(--warn)" } : undefined}>{Math.max(free, 0)}</b>
+          <span>{free === 1 ? "posto libero" : "posti liberi"}</span>
+        </div>
+      </div>
 
       <section className="card">
-        <h2>📍 {mp?.name}</h2>
-        <p className="muted">
-          {mp && meetingPointPlace(mp)}
-          {dist != null && <> · {formatKm(dist)} da casa</>}
-          {mp?.loopKm && <> · giro da {String(mp.loopKm).replace(".", ",")} km</>}
+        <div className="info-list">
+          <div className="info-row">
+            <span className="option-ico">
+              <Icon name="pin" size={20} />
+            </span>
+            <div>
+              <b>
+                {mp?.name} · partenza alle {formatTime(run.startsAt)}
+              </b>
+              <small>
+                {mp && meetingPointPlace(mp)}
+                {dist != null && ` · ${formatKm(dist)} da casa`}
+              </small>
+              {mapsUrl && (
+                <a href={mapsUrl} target="_blank" rel="noreferrer" className="small">
+                  Apri sulla mappa ↗
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="info-row">
+            <span className="option-ico">
+              <Icon name="route" size={20} />
+            </span>
+            <div>
+              <b>
+                {String(run.distanceKm).replace(".", ",")} km a {formatPace(run.paceMin)}–{formatPace(run.paceMax)} al km
+              </b>
+              {mp?.loopKm ? <small>Giro da {String(mp.loopKm).replace(".", ",")} km</small> : <small>{mp?.area}</small>}
+            </div>
+          </div>
+          <div className="info-row">
+            <span className="option-ico">
+              <Icon name="clock" size={20} />
+            </span>
+            <div>
+              <b>Rientro verso le {endTime(run)}</b>
+              <small>Durata stimata {formatDuration(minutes)}</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {me && fit && (
+        <p className={`note ${fit === "fuori" ? "warn" : ""}`} style={{ marginTop: 12 }}>
+          <Icon name={fit === "fuori" ? "info" : "check"} size={20} stroke={2.4} />
+          <span>
+            {fit === "perfetto"
+              ? `È il tuo ritmo: per questo allenamento tieni circa ${formatPace(targetPace(me, run.type))}/km.`
+              : fit === "adatto"
+                ? `Ritmo vicino al tuo (circa ${formatPace(targetPace(me, run.type))}/km): dovresti riuscire a stare con il gruppo.`
+                : `Il gruppo va a un ritmo diverso dal tuo (circa ${formatPace(targetPace(me, run.type))}/km): valuta bene prima di iscriverti.`}
+          </span>
         </p>
-        <p>{mp?.notes}</p>
-        {mapsUrl && (
-          <a href={mapsUrl} target="_blank" rel="noreferrer">
-            Apri sulla mappa ↗
-          </a>
-        )}
+      )}
+
+      {run.description && (
+        <section className="card" style={{ marginTop: 12 }}>
+          <h2 style={{ marginBottom: 6 }}>Dettagli</h2>
+          <p className="flush" style={{ whiteSpace: "pre-line" }}>
+            {run.description}
+          </p>
+        </section>
+      )}
+
+      {mp?.notes && (
+        <details className="card more" style={{ marginTop: 12 }}>
+          <summary>Info sul ritrovo: acqua, fondo, luce</summary>
+          <p className="flush muted">{mp.notes}</p>
+        </details>
+      )}
+
+      <section className="card" style={{ marginTop: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div className="avatars">
+            {run.participants.slice(0, 4).map((p) => (
+              <span key={p}>{initials(runners.get(p)?.name ?? "?")}</span>
+            ))}
+          </div>
+          <div>
+            <b>{who || "Nessun iscritto"}</b>
+            <div className="small" style={{ color: free <= 2 ? "var(--warn)" : "var(--ok)" }}>
+              {free <= 0 ? "Al completo" : `${free} ${free === 1 ? "posto libero" : "posti liberi"} su ${run.maxParticipants}`}
+            </div>
+          </div>
+        </div>
+        <details className="more">
+          <summary>Chi partecipa</summary>
+          <ul className="people">
+            {run.participants.map((pid) => {
+              const p = runners.get(pid);
+              if (!p) return null;
+              return (
+                <li key={pid}>
+                  <span className="avatar">{initials(p.name)}</span>
+                  <div>
+                    <b>
+                      {p.name}
+                      {pid === run.organizerId && <span className="muted small"> · organizza</span>}
+                      {pid === me?.id && <span className="muted small"> · tu</span>}
+                    </b>
+                    <small>
+                      Facile {formatPace(p.easyPace)} · Maratona {formatPace(p.marathonPace)}
+                      {p.goalRace && ` · ${p.goalRace}`}
+                    </small>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       </section>
 
-      <div className="actions">
-        {past ? (
-          <p className="muted">Questa uscita è già partita.</p>
-        ) : !me ? (
-          <Link href={`/profilo?next=${encodeURIComponent(`/uscite/${run.id}`)}`} className="btn btn-primary">
-            Accedi per partecipare
-          </Link>
-        ) : isOrganizer ? (
-          <>
-            <span className="tag tag-joined">Sei l&apos;organizzatore</span>
-            <button className="btn btn-danger" onClick={cancel} disabled={busy}>
-              Annulla uscita
-            </button>
-          </>
-        ) : joined ? (
-          <button className="btn" onClick={() => join("leave")} disabled={busy}>
-            Non partecipo più
-          </button>
-        ) : isFull(run) ? (
-          <button className="btn" disabled>
-            Al completo
-          </button>
-        ) : (
-          <button className="btn btn-primary" onClick={() => join("join")} disabled={busy}>
-            Partecipo
-          </button>
-        )}
-      </div>
-      {err && <p className="error-text">{err}</p>}
-
-      <section>
-        <h2>Partecipanti</h2>
-        <ul className="people">
-          {run.participants.map((pid) => {
-            const p = runners.get(pid);
-            if (!p) return null;
-            return (
-              <li key={pid}>
-                <span className="avatar">{p.name[0]}</span>
-                <div>
-                  <strong>
-                    {p.name}
-                    {pid === run.organizerId && <span className="muted small"> · organizza</span>}
-                    {pid === me?.id && <span className="muted small"> · tu</span>}
-                  </strong>
-                  <span className="muted small">
-                    Facile {formatPace(p.easyPace)} · Maratona {formatPace(p.marathonPace)}
-                    {p.goalRace && <> · {p.goalRace}</>}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section>
-        <h2>Chat dell&apos;uscita</h2>
-        <div className="chat card">
-          {run.messages.length === 0 && <p className="muted small">Nessun messaggio. Rompi il ghiaccio!</p>}
+      <section className="section">
+        <div className="section-title">
+          <h2>
+            <Icon name="chat" size={18} /> Chat dell&apos;uscita
+          </h2>
+        </div>
+        <div className="card chat">
+          {run.messages.length === 0 && <p className="muted small flush">Nessun messaggio. Rompi il ghiaccio!</p>}
           {run.messages.map((m) => (
             <div key={m.id} className={`msg ${m.authorId === me?.id ? "mine" : ""}`}>
               <span className="msg-author">
@@ -199,23 +272,75 @@ export default function RunPage() {
               <p>{m.text}</p>
             </div>
           ))}
-          {joined ? (
+          {joined || isOrganizer ? (
             <form onSubmit={send} className="chat-form">
-              <input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Scrivi al gruppo…"
-                maxLength={500}
-              />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Scrivi al gruppo…" maxLength={500} aria-label="Messaggio" />
               <button className="btn btn-primary" disabled={busy || !text.trim()}>
                 Invia
               </button>
             </form>
           ) : (
-            <p className="muted small">Iscriviti per scrivere nella chat.</p>
+            <p className="muted small flush">Partecipa per scrivere nella chat.</p>
           )}
         </div>
       </section>
-    </article>
+
+      {isOrganizer && !past && (
+        <section className="section">
+          <button className="btn btn-danger btn-block" onClick={cancel} disabled={busy}>
+            Annulla l&apos;uscita
+          </button>
+        </section>
+      )}
+
+      <div className="cta-space" />
+
+      <div className="cta-bar">
+        {err && (
+          <p className="error-text small" role="alert" style={{ textAlign: "center" }}>
+            {err}
+          </p>
+        )}
+        {past ? (
+          <button className="btn btn-lg btn-block" disabled>
+            L&apos;uscita è già partita
+          </button>
+        ) : !me ? (
+          <>
+            <Link href={`/profilo?next=${encodeURIComponent(`/uscite/${run.id}`)}`} className="btn btn-primary btn-lg btn-block">
+              Accedi per partecipare
+            </Link>
+            <p className="hint">Bastano email e ritmo, niente password</p>
+          </>
+        ) : isOrganizer ? (
+          <>
+            <button className="btn btn-primary btn-lg btn-block" onClick={share}>
+              <Icon name="share" size={20} /> Invita altri runner
+            </button>
+            <p className="hint">Organizzi tu questa uscita</p>
+          </>
+        ) : joined ? (
+          <>
+            <button className="btn btn-lg btn-block" onClick={() => join("leave")} disabled={busy}>
+              Non partecipo più
+            </button>
+            <p className="hint">
+              <Icon name="check" size={14} stroke={3} /> Ci sei: ti aspettano alle {formatTime(run.startsAt)}
+            </p>
+          </>
+        ) : isFull(run) ? (
+          <button className="btn btn-lg btn-block" disabled>
+            Al completo
+          </button>
+        ) : (
+          <>
+            <button className="btn btn-primary btn-lg btn-block" onClick={() => join("join")} disabled={busy}>
+              {busy ? "Un attimo…" : "Partecipo"}
+            </button>
+            <p className="hint">Potrai annullare quando vuoi</p>
+          </>
+        )}
+      </div>
+    </>
   );
 }

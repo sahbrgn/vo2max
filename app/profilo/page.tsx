@@ -7,6 +7,7 @@ import { useApp } from "../../components/AppState";
 import { LoginForm } from "../../components/LoginForm";
 import { PaceInput } from "../../components/PaceInput";
 import { ZoneSelect } from "../../components/ZoneSelect";
+import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
 import type { Runner } from "../../lib/types";
 
@@ -32,19 +33,28 @@ function Profile() {
     <div className="narrow">
       {!loggedIn ? (
         <>
-          <h1>Entra in vo2max</h1>
-          <p className="muted">Trova gruppi con il tuo ritmo, vicino a casa.</p>
+          <header className="page-title">
+            <h1>Entra in vo2max</h1>
+            <p>Trova gruppi con il tuo ritmo, vicino a casa. Niente password: ti mandiamo un link.</p>
+          </header>
           <LoginForm next={next} />
         </>
       ) : (
         <>
-          <h1>{me ? "Il tuo profilo" : "Crea il tuo profilo"}</h1>
-          <p className="muted">Ritmo e zona servono a suggerirti i gruppi giusti, vicino a casa.</p>
+          <header className="page-title">
+            <h1>{me ? "Il tuo profilo" : "Crea il tuo profilo"}</h1>
+            <p>Ritmo e zona servono a suggerirti i gruppi giusti, vicino a casa.</p>
+          </header>
           <ProfileForm me={me} next={next} />
           <AccountBox email={email} demo={demo} />
         </>
       )}
+      <ThemeBox />
       {SHOW_DEMO_PROFILES && (!loggedIn || demo) && <DemoPicker />}
+      <p className="links">
+        <Link href="/privacy">Informativa privacy</Link> · <Link href="/elimina-account">Elimina account</Link> · Mappe ©
+        OpenStreetMap
+      </p>
     </div>
   );
 }
@@ -95,6 +105,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
 
   return (
     <form onSubmit={submit} className="form card">
+      {!me && <p className="note flush">Ultimo passo: 4 informazioni e sei dentro.</p>}
       <label className="field">
         <span>Nome</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Giulia R." maxLength={40} />
@@ -134,8 +145,8 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
 
       {err && <p className="error-text">{err}</p>}
       {saved && <p className="ok-text">Profilo aggiornato.</p>}
-      <button className="btn btn-primary" disabled={busy}>
-        {me ? "Salva" : "Crea profilo"}
+      <button className="btn btn-primary btn-lg btn-block" disabled={busy}>
+        {me ? "Salva le modifiche" : "Crea il profilo"}
       </button>
     </form>
   );
@@ -211,5 +222,39 @@ function DemoPicker() {
       </div>
       {err && <p className="error-text small">{err}</p>}
     </details>
+  );
+}
+
+const THEMES: { v: ThemeChoice; l: string }[] = [
+  { v: "dark", l: "Scuro" },
+  { v: "light", l: "Chiaro" },
+  { v: "auto", l: "Automatico" },
+];
+
+/** Aspetto dell'app: scuro (predefinito), chiaro o come il telefono. */
+function ThemeBox() {
+  const [theme, setTheme] = useState<ThemeChoice>("dark");
+  useEffect(() => setTheme(readTheme()), []);
+  return (
+    <section className="card account">
+      <h2 className="flush">Aspetto</h2>
+      <p className="muted small" style={{ margin: "4px 0 12px" }}>
+        &quot;Automatico&quot; segue l&apos;impostazione chiaro/scuro del telefono.
+      </p>
+      <div className="segmented" role="group" aria-label="Aspetto">
+        {THEMES.map((t) => (
+          <button
+            key={t.v}
+            aria-pressed={theme === t.v}
+            onClick={() => {
+              applyTheme(t.v);
+              setTheme(t.v);
+            }}
+          >
+            {t.l}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
