@@ -222,35 +222,86 @@ h3 {
   min-height: 44px;
 }
 
-/* Logo: figura che corre + "Nafas" grande + "Run Club" piccolo sotto */
+/* Logo ufficiale: figura a linea singola + "Nafas" + "RUN CLUB" (Outfit) */
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   color: var(--on-glow);
   text-decoration: none;
   min-height: 44px;
 }
 
-.brand-word {
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+}
+
+.logo-word {
   display: flex;
   flex-direction: column;
   line-height: 1;
+  font-family: var(--font-title), system-ui, sans-serif;
 }
 
-.brand-word b {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.brand-word small {
-  margin-top: 3px;
-  font-size: 0.62rem;
+.logo-word b {
+  font-size: 1.4rem;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: -0.02em;
+}
+
+.logo-word small {
+  margin-top: 4px;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: var(--hi);
+  opacity: 0.72;
+}
+
+.logo-lg {
+  gap: 16px;
+}
+
+.logo-lg .logo-word b {
+  font-size: 3rem;
+}
+
+.logo-lg .logo-word small {
+  font-size: 0.95rem;
+  margin-top: 8px;
+}
+
+/* Schermata di avvio */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(180deg, #2a2a2d 0%, #141416 45%, #0a0a0b 100%);
+  transition: opacity 0.4s ease;
+}
+
+.splash-out {
+  opacity: 0;
+}
+
+/* Titoli con il carattere del logo */
+h1,
+h2,
+h3,
+.big-time,
+.day-head strong,
+.stepper output,
+.tiles3 b {
+  font-family: var(--font-title), system-ui, sans-serif;
+}
+
+h1 {
+  font-weight: 700;
 }
 
 /* Frase sotto il nome, nella home */
@@ -301,6 +352,12 @@ h3 {
 
 /* Titolo della home senza profilo: la frase intera di Nafas, mai accorciata.
    Carattere un po' più piccolo del solito e righe bilanciate. */
+.hello .hero-sub {
+  margin-top: 12px;
+  font-size: 1.05rem;
+  opacity: 0.85;
+}
+
 .hello h1.hero-title {
   font-size: clamp(1.5rem, 6.4vw, 2rem);
   line-height: 1.18;

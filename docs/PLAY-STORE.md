@@ -57,11 +57,11 @@ e ogni aggiornamento del sito arriva subito anche nell'app, senza ripubblicarla 
 
 ## 3. Scheda dello Store
 
-I materiali grafici sono in [`docs/play-store/`](play-store):
+I materiali grafici sono in [`docs/play-store/`](play-store). Logo ufficiale: figura che corre a linea singola più la scritta "Nafas Run Club" in Outfit. L'icona con la scritta si usa solo a 512 px (store); sul telefono e come favicon c'è solo la figura, perché sotto i 48 px la scritta non si legge.
 
 | Elemento | File |
 |---|---|
-| Icona 512×512 | [`public/icon-512.png`](../public/icon-512.png) |
+| Icona 512×512 dello store (figura + scritta "Nafas Run Club") | `icon-512-store.png` |
 | Grafica in evidenza 1024×500 | `feature-graphic-1024x500.png` |
 | Screenshot del telefono (min. 2) | `screenshot-1-home.png`, `screenshot-2-uscita.png`, `screenshot-3-filtri.png`, `screenshot-4-organizza.png`, `screenshot-5-ritrovo.png` |
 
@@ -70,12 +70,14 @@ Testi proposti (modificali come vuoi):
 **Nome** (max 30): `Nafas Run Club`
 
 **Descrizione breve** (max 80):
-`Nafas Run Club: runner con il tuo ritmo e uscite di gruppo vicino a casa.`
+`Trova chi corre verso il tuo stesso sogno.`
 
 **Descrizione completa**:
 
 ```
 Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi. (Nafas, in arabo, significa "respiro".)
+
+Trova chi corre verso il tuo stesso sogno.
 
 Con Nafas Run Club trovi persone che corrono al tuo ritmo, vicino a casa: dall'alzaia del Naviglio Grande all'Idroscalo, dal Monte Stella al Parco Nord.
 

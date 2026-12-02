@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../components/AppState";
 import { FilterSheet } from "../components/FilterSheet";
-import { Brand, TAGLINE } from "../components/Brand";
+import { Brand, SUBTITLE, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
 import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
@@ -62,7 +62,7 @@ export default function HomePage() {
             <h1 className="hero-title">
               Nafas è per chi si concede, ancora una volta, la possibilità di <em>stupirsi</em>.
             </h1>
-            <p>Con Nafas Run Club trovi runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.</p>
+            <p className="hero-sub">{SUBTITLE}</p>
             <Link href="/profilo" className="btn btn-primary btn-lg" style={{ marginTop: 18 }}>
               {loggedIn ? "Completa il tuo profilo" : "Inizia: bastano email e ritmo"}
             </Link>
