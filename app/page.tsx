@@ -60,7 +60,7 @@ export default function HomePage() {
         ) : (
           <>
             <h1 className="hero-title">
-              Nafas è il respiro di chi si concede, ancora una volta, la possibilità di <em>stupirsi</em>.
+              Nafas è per chi si concede, ancora una volta, la possibilità di <em>stupirsi</em>.
             </h1>
             <p>Con Nafas Run Club trovi runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.</p>
             <Link href="/profilo" className="btn btn-primary btn-lg" style={{ marginTop: 18 }}>
