@@ -41,10 +41,60 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       const db = await store.getState();
       expect(db.runners.length).toBeGreaterThanOrEqual(10);
       const demo = db.runs.filter((r) => r.id.startsWith("demo-"));
-      expect(demo).toHaveLength(16);
-      const naviglio = demo.find((r) => r.meetingPoint === "darsena")!;
+      expect(demo).toHaveLength(19);
+      const naviglio = demo.find((r) => r.meetingPoint === "darsena" && new Date(r.startsAt) > new Date())!;
       expect(naviglio.participants[0]).toBe(naviglio.organizerId);
       expect(naviglio.messages).toHaveLength(2);
+    });
+
+    it("applausi tra chi c'era, solo dopo la partenza", async () => {
+      const db = await store.getState();
+      const past = db.runs.find((r) => r.title === "Easy serale all'Arco della Pace")!;
+      const future = db.runs.find((r) => r.id.startsWith("demo-") && new Date(r.startsAt) > new Date())!;
+      expect(past.cheers).toHaveLength(4);
+      expect(db.runners.find((r) => r.id === "u-paolo")!.cheersReceived).toBe(2);
+
+      const on = await store.setCheer(past.id, "u-paolo", "u-sara", true);
+      expect(on.ok && on.value.cheers?.some((c) => c.from === "u-paolo" && c.to === "u-sara")).toBe(true);
+      // Due volte lo stesso applauso contano una.
+      const again = await store.setCheer(past.id, "u-paolo", "u-sara", true);
+      expect(again.ok && again.value.cheers?.filter((c) => c.from === "u-paolo" && c.to === "u-sara")).toHaveLength(1);
+      const off = await store.setCheer(past.id, "u-paolo", "u-sara", false);
+      expect(off.ok && off.value.cheers?.some((c) => c.from === "u-paolo" && c.to === "u-sara")).toBe(false);
+
+      expect(await store.setCheer(past.id, "u-paolo", "u-paolo", true)).toMatchObject({ ok: false, status: 400 });
+      expect(await store.setCheer(past.id, "u-luca", "u-sara", true)).toMatchObject({ ok: false, status: 403 });
+      expect(await store.setCheer(past.id, "u-sara", "u-luca", true)).toMatchObject({ ok: false, status: 403 });
+      expect(await store.setCheer(future.id, future.participants[0], future.participants[0], true)).toMatchObject({ ok: false });
+      if (future.participants.length > 1)
+        expect(await store.setCheer(future.id, future.participants[0], future.participants[1], true)).toMatchObject({ ok: false, status: 400 });
+    });
+
+    it("foto dell'uscita: solo chi c'era, al massimo 6 a testa", async () => {
+      const db = await store.getState();
+      const past = db.runs.find((r) => r.title === "Ripetute al Monte Stella")!;
+      const img = "data:image/jpeg;base64,/9j/AAAA";
+      const added = await store.addRunPhoto(past.id, "u-fede", img);
+      if (!added.ok) throw new Error(added.error);
+      const photo = added.value.photos![0];
+      expect(photo.authorId).toBe("u-fede");
+      expect(await store.getRunPhoto(photo.id)).toEqual({ runId: past.id, data: img });
+      expect(await store.addRunPhoto(past.id, "u-giulia", img)).toMatchObject({ ok: false, status: 403 });
+      for (let i = 1; i < 6; i++) expect((await store.addRunPhoto(past.id, "u-fede", img)).ok).toBe(true);
+      expect(await store.addRunPhoto(past.id, "u-fede", img)).toMatchObject({ ok: false, status: 400 });
+      // Un altro partecipante non può toglierla, chi organizza sì.
+      expect(await store.deleteRunPhoto(past.id, photo.id, "u-anna")).toMatchObject({ ok: false, status: 403 });
+      expect((await store.deleteRunPhoto(past.id, photo.id, "u-luca")).ok).toBe(true);
+      expect(await store.getRunPhoto(photo.id)).toBeNull();
+      expect((await store.getRun(past.id))!.photos).toHaveLength(5);
+    });
+
+    it("le uscite del mese per la sfida sono solo quelle partite", async () => {
+      const now = new Date();
+      const runs = await store.runsBetween(new Date(now.getTime() - 30 * 86400_000), new Date(now.getTime() + 30 * 86400_000));
+      expect(runs.length).toBeGreaterThanOrEqual(3);
+      for (const r of runs) expect(new Date(r.startsAt) <= now).toBe(true);
+      expect(runs.find((r) => r.title === "Lungo 21 km sull'alzaia")!.participants).toHaveLength(4);
     });
 
     it("crea e aggiorna un profilo", async () => {
@@ -466,7 +516,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       await store.seed(buildSeed());
       const db = await store.getState();
       expect(db.runs.some((r) => r.id === created.value.id)).toBe(true);
-      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(16);
+      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(19);
     });
   });
 }
@@ -484,7 +534,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

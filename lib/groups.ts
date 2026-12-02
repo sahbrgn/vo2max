@@ -33,3 +33,10 @@ export function parseAvatar(dataUrl: string): { type: string; bytes: Buffer } {
   const [head, b64] = dataUrl.split(",", 2);
   return { type: head.slice(5, head.indexOf(";")), bytes: Buffer.from(b64, "base64") };
 }
+
+/** Le foto delle uscite arrivano ridotte nel telefono (lato lungo 1280 px). */
+export const RUN_PHOTO_MAX_CHARS = 900_000;
+
+export function validRunPhoto(input: unknown): input is string {
+  return typeof input === "string" && input.length <= RUN_PHOTO_MAX_CHARS && AVATAR_RE.test(input);
+}

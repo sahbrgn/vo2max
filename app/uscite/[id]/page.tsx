@@ -18,6 +18,8 @@ import { WeatherRow } from "../../../components/Weather";
 import { nextInSeries, seriesLabel, waitPosition } from "../../../lib/series";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
+import { AfterRun, photoUrl } from "../../../components/AfterRun";
+import { StorySheet } from "../../../components/StorySheet";
 
 export default function RunPage() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +29,7 @@ export default function RunPage() {
   const [err, setErr] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [shared, setShared] = useState(false);
+  const [story, setStory] = useState(false);
 
   const run = runs.find((r) => r.id === id);
   if (loading) return <p className="muted">Caricamento…</p>;
@@ -381,6 +384,8 @@ export default function RunPage() {
         </details>
       </section>
 
+      {past && <AfterRun run={run} me={me} onStory={() => setStory(true)} />}
+
       <section className="section">
         <div className="section-title">
           <h2>
@@ -432,13 +437,39 @@ export default function RunPage() {
 
       <div className="cta-space" />
 
+      {story && (
+        <StorySheet
+          fileName={`nafas-${run.id}.png`}
+          photos={(run.photos ?? []).map((p) => photoUrl(run.id, p.id))}
+          onClose={() => setStory(false)}
+          content={{
+            kicker: `${RUN_TYPE_LABEL[run.type]} · ${dayLong}`,
+            title: run.title,
+            stats: [
+              { value: String(run.distanceKm).replace(".", ","), label: "km" },
+              { value: String(run.participants.length), label: run.participants.length === 1 ? "runner" : "runner insieme" },
+              (run.cheers?.length ?? 0) > 0
+                ? { value: String(run.cheers!.length), label: run.cheers!.length === 1 ? "applauso" : "applausi" }
+                : { value: formatPace(run.paceMin), label: "min/km" },
+            ],
+          }}
+        />
+      )}
+
       <div className="cta-bar">
         {err && (
           <p className="error-text small" role="alert" style={{ textAlign: "center" }}>
             {err}
           </p>
         )}
-        {past ? (
+        {past && joined ? (
+          <>
+            <button className="btn btn-primary btn-lg btn-block" onClick={() => setStory(true)}>
+              <Icon name="share" size={20} /> Card per le storie
+            </button>
+            <p className="hint">Con il logo Nafas Run Club e le vostre foto</p>
+          </>
+        ) : past ? (
           <button className="btn btn-lg btn-block" disabled>
             L&apos;uscita è già partita
           </button>

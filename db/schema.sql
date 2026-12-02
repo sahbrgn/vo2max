@@ -190,3 +190,29 @@ create table if not exists notify_prefs (
 alter table run_waitlist enable row level security;
 alter table push_subscriptions enable row level security;
 alter table notify_prefs enable row level security;
+
+-- Fase 4: applausi, foto delle uscite -----------------------------------
+
+-- "Incoraggia": chi c'era applaude un altro partecipante (una volta per uscita).
+create table if not exists run_cheers (
+  run_id  text not null references runs (id) on delete cascade,
+  from_id text not null references runners (id) on delete cascade,
+  to_id   text not null references runners (id) on delete cascade,
+  at      timestamptz not null default now(),
+  primary key (run_id, from_id, to_id),
+  check (from_id <> to_id)
+);
+create index if not exists run_cheers_to_idx on run_cheers (to_id);
+
+-- Foto dell'uscita (JPEG ridotto nel telefono, come data URL). Le vede solo chi c'era.
+create table if not exists run_photos (
+  id        text primary key,
+  run_id    text not null references runs (id) on delete cascade,
+  author_id text not null references runners (id) on delete cascade,
+  data      text not null,
+  at        timestamptz not null default now()
+);
+create index if not exists run_photos_run_idx on run_photos (run_id, at);
+
+alter table run_cheers enable row level security;
+alter table run_photos enable row level security;

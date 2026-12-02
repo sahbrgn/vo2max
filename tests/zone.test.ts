@@ -100,7 +100,7 @@ describe("ritrovi e filtro per zona", () => {
 
   it("filtra le uscite in Milano o nei comuni vicini", () => {
     const now = new Date("2026-12-01T10:00:00Z");
-    const runs = buildSeed(now).runs;
+    const runs = buildSeed(now).runs.filter((r) => new Date(r.startsAt) > now);
     const milano = filterRuns(runs, { now, area: "milano", includeFull: true });
     const fuori = filterRuns(runs, { now, area: "hinterland", includeFull: true });
     expect(milano.length + fuori.length).toBe(runs.length);

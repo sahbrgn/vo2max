@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import {
   DEFAULT_NOTIFY,
+  type Cheer,
   type Db,
   type GroupDetail,
   type GroupMessage,
@@ -10,13 +11,16 @@ import {
   type PushSub,
   type Run,
   type Runner,
+  type RunPhoto,
   type RunType,
 } from "../types";
 import type { RunInput, RunnerInput } from "../validate";
 import {
   ERR,
+  MAX_PHOTOS_EACH,
   REPORT_HIDE_THRESHOLD,
   newId,
+  wasThere,
   ok,
   runnerFields,
   weeklyDates,
@@ -61,7 +65,7 @@ const toGroupMessage = (m: Row): GroupMessage => ({
   at: iso(m.at),
 });
 
-function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[]): Run {
+function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[], cheers: Cheer[] = [], photos: RunPhoto[] = []): Run {
   return {
     id: String(r.id),
     title: String(r.title),
@@ -82,6 +86,8 @@ function toRun(r: Row, participants: string[], messages: Message[], waitlist: st
     meetingDetail: opt(r.meetingDetail),
     seriesId: opt(r.seriesId),
     waitlist: waitlist.length ? waitlist : undefined,
+    cheers: cheers.length ? cheers : undefined,
+    photos: photos.length ? photos : undefined,
     createdAt: iso(r.createdAt),
     participants,
     messages,
@@ -134,12 +140,16 @@ export class PostgresStore implements Store {
       order by at, id`;
     const waits = await sql`
       select run_id, runner_id from run_waitlist where run_id in ${sql(ids)} order by added_at, runner_id`;
+    const cheers = await sql`select run_id, from_id, to_id from run_cheers where run_id in ${sql(ids)} order by at`;
+    const photos = await sql`select id, run_id, author_id, at from run_photos where run_id in ${sql(ids)} order by at, id`;
     return rows.map((r) =>
       toRun(
         r,
         parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)),
         msgs.filter((m) => m.runId === r.id).map(toMessage),
         waits.filter((w) => w.runId === r.id).map((w) => String(w.runnerId)),
+        cheers.filter((c) => c.runId === r.id).map((c) => ({ from: String(c.fromId), to: String(c.toId) })),
+        photos.filter((p) => p.runId === r.id).map((p) => ({ id: String(p.id), authorId: String(p.authorId), at: iso(p.at) })),
       ),
     );
   }
@@ -154,7 +164,71 @@ export class PostgresStore implements Store {
     // Le uscite dell'ultima settimana restano visibili, per i link condivisi.
     const runs = await this.sql`
       select * from runs where starts_at > now() - interval '7 days' order by starts_at`;
-    return { runners: runners.map(toRunner), runs: await this.runsWithDetails(this.sql, runs) };
+    const received = await this.sql`select to_id, count(*)::int as n from run_cheers group by to_id`;
+    const byRunner = new Map(received.map((c) => [String(c.toId), Number(c.n)]));
+    return {
+      runners: runners.map((r) => {
+        const runner = toRunner(r);
+        const n = byRunner.get(runner.id);
+        return n ? { ...runner, cheersReceived: n } : runner;
+      }),
+      runs: await this.runsWithDetails(this.sql, runs),
+    };
+  }
+
+  // --- Applausi, foto delle uscite, sfida del mese ---
+
+  async setCheer(runId: string, fromId: string, toId: string, on: boolean): Promise<StoreResult<Run>> {
+    return this.sql.begin(async (tx) => {
+      const [row] = await tx`select id from runs where id = ${runId}`;
+      if (!row) return ERR.runNotFound();
+      const run = await this.loadRun(tx, runId);
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (fromId === toId) return ERR.selfCheer();
+      if (!wasThere(run, fromId) || !wasThere(run, toId)) return ERR.notThere();
+      if (on) await tx`insert into run_cheers ${tx({ runId, fromId, toId })} on conflict do nothing`;
+      else await tx`delete from run_cheers where run_id = ${runId} and from_id = ${fromId} and to_id = ${toId}`;
+      return ok(await this.loadRun(tx, runId));
+    });
+  }
+
+  async addRunPhoto(runId: string, runnerId: string, dataUrl: string): Promise<StoreResult<Run>> {
+    return this.sql.begin(async (tx) => {
+      const [row] = await tx`select id from runs where id = ${runId} for update`;
+      if (!row) return ERR.runNotFound();
+      const run = await this.loadRun(tx, runId);
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (!wasThere(run, runnerId)) return ERR.notThere();
+      const [{ n }] = await tx`select count(*)::int as n from run_photos where run_id = ${runId} and author_id = ${runnerId}`;
+      if (Number(n) >= MAX_PHOTOS_EACH) return ERR.tooManyPhotos();
+      await tx`insert into run_photos ${tx({ id: newId("p"), runId, authorId: runnerId, data: dataUrl })}`;
+      return ok(await this.loadRun(tx, runId));
+    });
+  }
+
+  async deleteRunPhoto(runId: string, photoId: string, runnerId: string): Promise<StoreResult<null>> {
+    const [photo] = await this.sql`
+      select p.author_id, r.organizer_id from run_photos p join runs r on r.id = p.run_id
+      where p.id = ${photoId} and p.run_id = ${runId}`;
+    if (!photo) return ERR.photoNotFound();
+    if (photo.authorId !== runnerId && photo.organizerId !== runnerId) return ERR.notPhotoOwner();
+    await this.sql`delete from run_photos where id = ${photoId}`;
+    return ok(null);
+  }
+
+  async getRunPhoto(photoId: string) {
+    const [row] = await this.sql`select run_id, data from run_photos where id = ${photoId}`;
+    return row ? { runId: String(row.runId), data: String(row.data) } : null;
+  }
+
+  async runsBetween(from: Date, to: Date): Promise<Run[]> {
+    const rows = await this.sql`
+      select * from runs where starts_at >= ${from} and starts_at < ${to} and starts_at <= now() order by starts_at`;
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => String(r.id));
+    const parts = await this.sql`
+      select run_id, runner_id from run_participants where run_id in ${this.sql(ids)} order by joined_at, runner_id`;
+    return rows.map((r) => toRun(r, parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)), [], []));
   }
 
   async getRun(id: string): Promise<Run | null> {
@@ -294,7 +368,7 @@ export class PostgresStore implements Store {
       }
       await tx`delete from runs where id like 'demo-%'`;
       for (const run of db.runs) {
-        const { participants, messages, waitlist, hasMeetingDetail: _h, ...cols } = run;
+        const { participants, messages, waitlist, cheers, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
         await tx`insert into runs ${tx(cols)}`;
         for (const [i, w] of (waitlist ?? []).entries()) {
           const addedAt = new Date(new Date(run.createdAt).getTime() + i * 1000);
@@ -306,6 +380,9 @@ export class PostgresStore implements Store {
         }
         for (const m of messages) {
           await tx`insert into messages ${tx({ id: m.id, runId: run.id, authorId: m.authorId, text: m.text, at: m.at })}`;
+        }
+        for (const c of cheers ?? []) {
+          await tx`insert into run_cheers ${tx({ runId: run.id, fromId: c.from, toId: c.to, at: run.startsAt })}`;
         }
       }
       for (const r of db.runners) await joinGroup(tx, r.neighborhood, r.id);

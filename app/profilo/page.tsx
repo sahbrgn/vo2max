@@ -29,8 +29,9 @@ export default function ProfilePage() {
 }
 
 function Profile() {
-  const { me, loggedIn, email, demo, loading } = useApp();
+  const { me, loggedIn, email, demo, loading, runners } = useApp();
   const next = useSearchParams().get("next") ?? "/";
+  const cheers = me ? (runners.get(me.id)?.cheersReceived ?? 0) : 0;
 
   if (loading) return <p className="muted">Caricamento…</p>;
 
@@ -51,6 +52,14 @@ function Profile() {
             <p>Ritmo e zona servono a suggerirti i gruppi giusti, vicino a casa.</p>
           </header>
           {me && <PhotoBox me={me} />}
+          {cheers > 0 && (
+            <p className="note small cheers-note">
+              <Icon name="clap" size={20} />
+              <span>
+                <b>{cheers === 1 ? "1 applauso" : `${cheers} applausi`}</b> da chi ha corso con te.
+              </span>
+            </p>
+          )}
           <ProfileForm me={me} next={next} />
           {me && <NotifyBox />}
           {me && <BlockedBox />}

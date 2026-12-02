@@ -24,6 +24,8 @@ export interface Runner {
   gender?: Gender;
   /** Presente se il runner ha una foto profilo: cambia a ogni nuova foto (per la cache). */
   avatarVersion?: string;
+  /** Applausi ricevuti in tutte le uscite. */
+  cheersReceived?: number;
   createdAt: string;
 }
 
@@ -69,8 +71,26 @@ export interface Run {
   seriesId?: string;
   /** Vero quando c'è un punto esatto ma chi guarda non è iscritto. */
   hasMeetingDetail?: boolean;
+  /** Applausi tra chi c'era, dopo la partenza: `from` applaude `to`. */
+  cheers?: Cheer[];
+  /** Foto dell'uscita (solo i dati, l'immagine si scarica a parte). Le vede solo chi c'era. */
+  photos?: RunPhoto[];
+  /** Quante foto ha l'uscita, per chi non c'era e non le vede. */
+  photoCount?: number;
   messages: Message[];
   createdAt: string;
+}
+
+/** "Incoraggia": un applauso a chi c'era. */
+export interface Cheer {
+  from: string;
+  to: string;
+}
+
+export interface RunPhoto {
+  id: string;
+  authorId: string;
+  at: string;
 }
 
 /** Preferenze delle notifiche push (la lista d'attesa e gli annullamenti arrivano sempre). */

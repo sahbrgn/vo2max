@@ -289,6 +289,56 @@ export function buildSeed(now = new Date()): Db {
     }
   }
 
+  // Uscite già fatte nei giorni scorsi: applausi tra chi c'era e km per la sfida del mese.
+  const cheers = (pairs: [string, string][]) => pairs.map(([from, to]) => ({ from, to }));
+  runs.push(
+    run(-1, 19, 0, {
+      title: "Easy serale all'Arco della Pace",
+      type: "easy",
+      meetingPoint: "arco-pace",
+      distanceKm: 8,
+      paceMin: 350,
+      paceMax: 380,
+      maxParticipants: 12,
+      organizerId: "u-giulia",
+      participants: ["u-giulia", "u-chiara", "u-sara", "u-paolo", "u-fede"],
+      description: "Tre giri del parco con calma, poi stretching.",
+      cheers: cheers([
+        ["u-giulia", "u-paolo"],
+        ["u-chiara", "u-paolo"],
+        ["u-sara", "u-giulia"],
+        ["u-fede", "u-sara"],
+      ]),
+      messages: [["u-paolo", "Grazie a tutti per avermi aspettato al terzo giro!"]],
+    }),
+    run(-3, 8, 0, {
+      title: "Lungo 21 km sull'alzaia",
+      type: "lungo",
+      meetingPoint: "darsena",
+      distanceKm: 21,
+      paceMin: 330,
+      paceMax: 350,
+      maxParticipants: 12,
+      organizerId: "u-marco",
+      participants: ["u-marco", "u-elena", "u-giulia", "u-davide"],
+      cheers: cheers([
+        ["u-marco", "u-elena"],
+        ["u-davide", "u-marco"],
+      ]),
+    }),
+    run(-6, 18, 45, {
+      title: "Ripetute al Monte Stella",
+      type: "ripetute",
+      meetingPoint: "monte-stella",
+      distanceKm: 10,
+      paceMin: 270,
+      paceMax: 300,
+      maxParticipants: 10,
+      organizerId: "u-luca",
+      participants: ["u-luca", "u-fede", "u-anna"],
+    }),
+  );
+
   // Qualche messaggio nei gruppi di zona.
   const g = (id: string, zoneId: string, authorId: string, hoursAgo: number, text: string) => ({
     id: `demo-g${id}`,

@@ -111,8 +111,15 @@ describe("dati di esempio e consigli", () => {
       expect(r.participants).toContain(r.organizerId);
       r.participants.forEach((p) => expect(ids.has(p)).toBe(true));
       expect(r.participants.length).toBeLessThanOrEqual(r.maxParticipants);
-      expect(new Date(r.startsAt) > NOW).toBe(true);
+      // Le uscite già fatte (con gli applausi) sono degli ultimi giorni.
+      if (new Date(r.startsAt) <= NOW) expect(NOW.getTime() - new Date(r.startsAt).getTime()).toBeLessThan(7 * 86400_000);
+      for (const c of r.cheers ?? []) {
+        expect(r.participants).toContain(c.from);
+        expect(r.participants).toContain(c.to);
+        expect(c.from).not.toBe(c.to);
+      }
     }
+    expect(db.runs.filter((r) => new Date(r.startsAt) <= NOW)).toHaveLength(3);
   });
 
   it("consiglia solo uscite compatibili a cui non sono già iscritto", () => {

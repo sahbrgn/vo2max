@@ -4,8 +4,10 @@ import { buildSeed } from "../seed";
 import { DEFAULT_NOTIFY, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
+  MAX_PHOTOS_EACH,
   REPORT_HIDE_THRESHOLD,
   newId,
+  wasThere,
   ok,
   runnerFields,
   weeklyDates,
@@ -73,9 +75,12 @@ interface FileDb {
   notifyPrefs: Record<string, NotifyPrefs>;
   /** Uscite per cui il promemoria è già partito. */
   reminded: string[];
+  cheers: { runId: string; from: string; to: string; at: string }[];
+  /** Foto delle uscite come data URL. */
+  runPhotos: { id: string; runId: string; authorId: string; data: string; at: string }[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -120,10 +125,72 @@ export class FileStore implements Store {
   async getState(): Promise<Db> {
     const db = this.read();
     const hidden = this.hiddenIds(db);
+    const received = new Map<string, number>();
+    for (const c of db.cheers) received.set(c.to, (received.get(c.to) ?? 0) + 1);
     return {
-      runners: db.runners,
-      runs: db.runs.map((r) => ({ ...r, messages: r.messages.filter((m) => !hidden.has(m.id)) })),
+      runners: db.runners.map((r) => (received.has(r.id) ? { ...r, cheersReceived: received.get(r.id) } : r)),
+      runs: db.runs.map((r) => this.withExtras(db, { ...r, messages: r.messages.filter((m) => !hidden.has(m.id)) })),
     };
+  }
+
+  /** Applausi e foto dell'uscita (salvati a parte nel file). */
+  private withExtras(db: FileDb, run: Run): Run {
+    const cheers = db.cheers.filter((c) => c.runId === run.id).map(({ from, to }) => ({ from, to }));
+    const photos = db.runPhotos.filter((p) => p.runId === run.id).map(({ id, authorId, at }) => ({ id, authorId, at }));
+    return { ...run, ...(cheers.length ? { cheers } : {}), ...(photos.length ? { photos } : {}) };
+  }
+
+  // --- Applausi, foto delle uscite, sfida del mese ---
+
+  async setCheer(runId: string, fromId: string, toId: string, on: boolean) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (fromId === toId) return ERR.selfCheer();
+      if (!wasThere(run, fromId) || !wasThere(run, toId)) return ERR.notThere();
+      db.cheers = db.cheers.filter((c) => !(c.runId === runId && c.from === fromId && c.to === toId));
+      if (on) db.cheers.push({ runId, from: fromId, to: toId, at: new Date().toISOString() });
+      return ok(this.withExtras(db, run));
+    });
+  }
+
+  async addRunPhoto(runId: string, runnerId: string, dataUrl: string) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (!wasThere(run, runnerId)) return ERR.notThere();
+      if (db.runPhotos.filter((p) => p.runId === runId && p.authorId === runnerId).length >= MAX_PHOTOS_EACH) return ERR.tooManyPhotos();
+      db.runPhotos.push({ id: newId("p"), runId, authorId: runnerId, data: dataUrl, at: new Date().toISOString() });
+      return ok(this.withExtras(db, run));
+    });
+  }
+
+  async deleteRunPhoto(runId: string, photoId: string, runnerId: string) {
+    return this.update((db) => {
+      const photo = db.runPhotos.find((p) => p.id === photoId && p.runId === runId);
+      if (!photo) return ERR.photoNotFound();
+      const run = db.runs.find((r) => r.id === runId);
+      if (photo.authorId !== runnerId && run?.organizerId !== runnerId) return ERR.notPhotoOwner();
+      db.runPhotos = db.runPhotos.filter((p) => p.id !== photoId);
+      return ok(null);
+    });
+  }
+
+  async getRunPhoto(photoId: string) {
+    const photo = this.read().runPhotos.find((p) => p.id === photoId);
+    return photo ? { runId: photo.runId, data: photo.data } : null;
+  }
+
+  async runsBetween(from: Date, to: Date) {
+    const now = new Date();
+    return this.read()
+      .runs.filter((r) => {
+        const t = new Date(r.startsAt);
+        return t >= from && t < to && t <= now;
+      })
+      .map((r) => ({ ...r, messages: [] }));
   }
 
   async getRun(id: string) {
@@ -194,6 +261,9 @@ export class FileStore implements Store {
         (r) => r.id === runId || (scope === "series" && !!run.seriesId && r.seriesId === run.seriesId && r.startsAt >= run.startsAt),
       );
       db.runs = db.runs.filter((r) => !gone.includes(r));
+      const ids = new Set(gone.map((r) => r.id));
+      db.cheers = db.cheers.filter((c) => !ids.has(c.runId));
+      db.runPhotos = db.runPhotos.filter((p) => !ids.has(p.runId));
       return ok(gone);
     });
   }
@@ -481,6 +551,9 @@ export class FileStore implements Store {
         db.blocks = db.blocks.filter((b) => b.blockerId !== rid && b.blockedId !== rid);
         delete db.avatars[rid];
         delete db.notifyPrefs[rid];
+        const gone = new Set(db.runs.map((r) => r.id));
+        db.cheers = db.cheers.filter((c) => c.from !== rid && c.to !== rid && gone.has(c.runId));
+        db.runPhotos = db.runPhotos.filter((p) => p.authorId !== rid && gone.has(p.runId));
         db.pushSubs = db.pushSubs.filter((s) => s.runnerId !== rid);
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
       }
@@ -560,7 +633,12 @@ function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
 function applySeed(db: FileDb, seed: Db) {
   const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
   db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
-  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs];
+  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, ...r }) => r)];
+  db.cheers = [
+    ...db.cheers.filter((c) => !c.runId.startsWith("demo-")),
+    ...seed.runs.flatMap((r) => (r.cheers ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),
+  ];
+  db.runPhotos = db.runPhotos.filter((p) => !p.runId.startsWith("demo-"));
   for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
   db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];
   for (const m of seed.groupMessages ?? []) joinGroup(db, m.zoneId, m.authorId);

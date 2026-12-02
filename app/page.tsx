@@ -9,6 +9,7 @@ import { DreamSection } from "../components/DreamSection";
 import { Brand, SUBTITLE, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
+import { ChallengeCard } from "../components/ChallengeCard";
 import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
 import { getMeetingPoint, getNeighborhood } from "../lib/milano";
 import { formatPace } from "../lib/pace";
@@ -28,6 +29,15 @@ export default function HomePage() {
     () => (me ? filterRuns(runs, { includeFull: true }, me).filter((r) => r.participants.includes(me.id)) : []),
     [runs, me],
   );
+  // Uscite degli ultimi giorni a cui ho partecipato: si possono applaudire gli altri e mettere le foto.
+  const recent = useMemo(() => {
+    if (!me) return [];
+    const now = Date.now();
+    return runs
+      .filter((r) => r.participants.includes(me.id) && new Date(r.startsAt).getTime() < now)
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+      .slice(0, 3);
+  }, [runs, me]);
   const recommended = useMemo(() => (me ? recommendRuns(runs, me, new Date(), 2) : []), [runs, me]);
   const advancedCount = countAdvanced(advanced);
   const showRecommended = recommended.length > 0 && quick === "tutte" && advancedCount === 0;
@@ -116,6 +126,33 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {recent.length > 0 && quick === "tutte" && advancedCount === 0 && (
+        <section className="section">
+          <div className="section-title">
+            <h2>Com&apos;è andata?</h2>
+            <span className="muted small">Applausi e foto</span>
+          </div>
+          <div className="mini-list">
+            {recent.map((r) => {
+              const mine = (r.cheers ?? []).filter((c) => c.from === me!.id).length;
+              const others = r.participants.length - 1;
+              return (
+                <Link key={r.id} href={`/uscite/${r.id}`} className="mini">
+                  <b>{formatDayShort(r.startsAt)}</b>
+                  <span>{r.title}</span>
+                  <small>
+                    <Icon name="clap" size={14} />{" "}
+                    {others <= 0 ? "Aggiungi le foto" : mine === 0 ? "Applaudi chi c'era" : `Hai applaudito ${mine} su ${others}`}
+                  </small>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {quick === "tutte" && advancedCount === 0 && <ChallengeCard dep={runs.length} />}
 
       {me && quick === "tutte" && advancedCount === 0 && <DreamSection me={me} runners={runners} runs={runs} />}
 

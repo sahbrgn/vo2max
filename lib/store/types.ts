@@ -28,7 +28,21 @@ export const ERR = {
   sweeperTaken: () => fail("C'è già un chiudifila.", 409),
   ownContent: () => fail("Non puoi segnalare te stesso.", 400),
   notFull: () => fail("Ci sono ancora posti: iscriviti.", 400),
+  notStarted: () => fail("Si può fare dopo la partenza dell'uscita.", 400),
+  notThere: () => fail("Solo chi c'era può farlo.", 403),
+  selfCheer: () => fail("Non puoi applaudire te stesso.", 400),
+  tooManyPhotos: () => fail(`Puoi aggiungere al massimo ${MAX_PHOTOS_EACH} foto per uscita.`, 400),
+  photoNotFound: () => fail("Foto non trovata.", 404),
+  notPhotoOwner: () => fail("Puoi togliere solo le tue foto (o tutte, se organizzi).", 403),
 };
+
+export { MAX_PHOTOS_EACH } from "./limits";
+import { MAX_PHOTOS_EACH } from "./limits";
+
+/** Un'uscita con foto e applausi: vale per chi c'era (iscritto alla partenza). */
+export function wasThere(run: Run, runnerId: string): boolean {
+  return run.participants.includes(runnerId);
+}
 
 /** Un messaggio segnalato da almeno questo numero di persone viene nascosto a tutti. */
 export const REPORT_HIDE_THRESHOLD = 3;
@@ -115,6 +129,18 @@ export interface Store {
   listPushTargets(runnerIds?: string[]): Promise<PushTarget[]>;
   /** Le uscite che partono tra `from` e `to` non ancora ricordate: le segna come ricordate. */
   takeReminders(from: Date, to: Date): Promise<Run[]>;
+
+  // --- Fase 4: applausi, foto delle uscite, sfida del mese ---
+
+  /** Applaude (o smette) un altro partecipante, dopo la partenza. */
+  setCheer(runId: string, fromId: string, toId: string, on: boolean): Promise<StoreResult<Run>>;
+  /** Aggiunge una foto (data URL JPEG già ridotto) a un'uscita partita. */
+  addRunPhoto(runId: string, runnerId: string, dataUrl: string): Promise<StoreResult<Run>>;
+  /** Toglie una foto: chi l'ha messa o chi organizza. */
+  deleteRunPhoto(runId: string, photoId: string, runnerId: string): Promise<StoreResult<null>>;
+  getRunPhoto(photoId: string): Promise<{ runId: string; data: string } | null>;
+  /** Uscite partite tra `from` e `to` (senza chat né foto), per la sfida del mese. */
+  runsBetween(from: Date, to: Date): Promise<Run[]>;
 
   /** Vero se il runner esiste e non appartiene a nessun account (runner di esempio). */
   isDemoRunner(runnerId: string): Promise<boolean>;

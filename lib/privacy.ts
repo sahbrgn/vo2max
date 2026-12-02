@@ -1,11 +1,15 @@
 import type { Db, Run, Runner } from "./types";
 
-/** Il punto di ritrovo esatto lo vedono solo gli iscritti. */
+/** Il punto di ritrovo esatto e le foto dell'uscita li vedono solo gli iscritti (chi c'era). */
 export function publicRun(run: Run, viewerId: string | null | undefined): Run {
-  if (!run.meetingDetail) return run;
   if (viewerId && run.participants.includes(viewerId)) return run;
-  const { meetingDetail: _hidden, ...rest } = run;
-  return { ...rest, hasMeetingDetail: true };
+  if (!run.meetingDetail && !run.photos) return run;
+  const { meetingDetail, photos, ...rest } = run;
+  return {
+    ...rest,
+    ...(meetingDetail ? { hasMeetingDetail: true } : {}),
+    ...(photos?.length ? { photoCount: photos.length } : {}),
+  };
 }
 
 /** Il genere non viene mai mostrato agli altri: resta solo nel proprio profilo. */
