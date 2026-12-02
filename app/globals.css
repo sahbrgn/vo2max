@@ -222,18 +222,35 @@ h3 {
   min-height: 44px;
 }
 
-.brand {
-  font-weight: 800;
-  font-size: 1.2rem;
-  letter-spacing: -0.03em;
-  color: var(--on-glow);
-  text-decoration: none;
-}
-
+/* Logo: scintilla + "Nafas" grande + "Run Club" piccolo sotto */
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  color: var(--on-glow);
+  text-decoration: none;
+  min-height: 44px;
+}
+
+.brand-word {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.brand-word b {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.brand-word small {
+  margin-top: 3px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hi);
 }
 
 /* Frase sotto il nome, nella home */

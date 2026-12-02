@@ -23,8 +23,13 @@ export async function sendLoginEmail(to: string, link: string): Promise<SendResu
       subject: "Il tuo link per accedere a Nafas",
       text: `Ciao!\n\nPer accedere a Nafas Run Club apri questo link (vale 20 minuti, una sola volta):\n${link}\n\nSe non hai chiesto tu l'accesso, ignora questa email.`,
       html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#17201d">
-  <h1 style="font-size:22px;margin:0 0 4px"><span style="color:#ff7a2e">✦</span> Nafas</h1>
-  <p style="margin:0 0 16px;color:#5d6a66;font-size:13px">Nafas Run Club</p>
+  <table role="presentation" style="margin:0 0 18px;border-collapse:collapse"><tr>
+    <td style="font-size:26px;color:#ff7a2e;padding-right:8px;vertical-align:middle">✦</td>
+    <td style="vertical-align:middle;line-height:1">
+      <div style="font-size:24px;font-weight:800;letter-spacing:-0.5px">Nafas</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#1d4ed8;margin-top:3px">Run Club</div>
+    </td>
+  </tr></table>
   <p>Ciao! Premi il pulsante per accedere. Il link vale 20 minuti e si può usare una sola volta.</p>
   <p style="margin:28px 0"><a href="${link}" style="background:#1d4ed8;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">Accedi a Nafas</a></p>
   <p style="color:#5d6a66;font-size:13px">Se il pulsante non funziona, copia questo indirizzo nel browser:<br>${link}</p>
