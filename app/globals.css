@@ -2283,11 +2283,11 @@ details.more summary::-webkit-details-marker {
 }
 .welcome-video-wrap {
   position: absolute;
-  top: 0;
   left: 50%;
   transform: translateX(-50%);
-  /* lascia sotto lo spazio del pulsante, così i piedi dell'omino restano visibili */
-  width: min(100%, calc((100dvh - 120px) * 9 / 16));
+  /* sopra lo spazio per le frasi, sotto quello del pulsante: lei resta tutta visibile */
+  top: calc(env(safe-area-inset-top) + 64px);
+  width: min(100%, calc((100dvh - 190px - env(safe-area-inset-top)) * 9 / 16));
   aspect-ratio: 9 / 16;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
@@ -2298,7 +2298,7 @@ details.more summary::-webkit-details-marker {
   position: absolute;
   inset: auto 0 0 0;
   height: 22%;
-  background: linear-gradient(transparent, #111112);
+  background: linear-gradient(transparent, #000);
 }
 .welcome-video {
   display: block;
@@ -2318,7 +2318,51 @@ details.more summary::-webkit-details-marker {
   animation-delay: 3.9s;
 }
 .welcome-video-on {
-  background: #111112;
+  background: #000;
+}
+/* Frasi che compaiono una alla volta in alto, mentre lei corre verso di noi */
+.welcome-caps {
+  position: relative;
+  width: 100%;
+  min-height: 7.5rem;
+  margin-top: env(safe-area-inset-top);
+}
+.welcome-cap {
+  position: absolute;
+  inset: 0 0 auto 0;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 14px #000, 0 0 2px #000;
+  opacity: 0;
+  animation-name: welcome-cap;
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+.welcome-cap-last {
+  animation-name: welcome-cap-in;
+}
+@keyframes welcome-cap {
+  0% { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  14%, 82% { opacity: 1; transform: none; filter: none; }
+  100% { opacity: 0; transform: translateY(-10px); filter: blur(3px); }
+}
+@keyframes welcome-cap-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-cap { animation-name: welcome-cap-fade; }
+  .welcome-cap-last { animation-name: welcome-cap-in; transform: none; }
+  @keyframes welcome-cap-fade {
+    0%, 100% { opacity: 0; }
+    10%, 90% { opacity: 1; }
+  }
 }
 .welcome-line {
   animation: welcome-line 0.4s ease both;

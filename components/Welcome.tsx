@@ -50,6 +50,8 @@ export function Welcome() {
   const [run, setRun] = useState(0);
   const [offset, setOffset] = useState<number | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const videoEl = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -82,31 +84,54 @@ export function Welcome() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Avvio del saluto e della voce (solo la prima volta parla).
-  useEffect(() => {
-    if (phase !== "on" || offset !== null) return;
-    const start = video ? VOICE_AT : 1.2;
-    setOffset(start);
+  // Avvio del saluto: col video parte quando il video inizia davvero a scorrere,
+  // così voce e frasi restano allineate a lei che corre.
+  function startClock() {
+    if (offset !== null) return;
+    setOffset(video ? VOICE_AT : 1.2);
     if (!first) return;
     const a = new Audio(VOICE);
     a.preload = "auto";
     audio.current = a;
-    const t = setTimeout(() => {
+    timer.current = setTimeout(() => {
       a.play().catch(() => setNeedTap(true));
-    }, start * 1000);
-    return () => clearTimeout(t);
-  }, [phase, first, video, offset]);
+    }, (video ? VOICE_AT : 1.2) * 1000);
+  }
 
-  useEffect(() => () => audio.current?.pause(), []);
+  useEffect(() => {
+    if (phase !== "on" || offset !== null) return;
+    // Senza video si parte subito; col video aspettiamo "playing", ma non oltre 2,5 s.
+    const t = setTimeout(startClock, video ? 2500 : 0);
+    return () => clearTimeout(t);
+  });
+
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      audio.current?.pause();
+    },
+    [],
+  );
 
   function listen() {
     const a = audio.current;
     if (!a) return;
+    clearTimeout(timer.current);
     a.currentTime = 0;
+    const v = videoEl.current;
+    if (v && video) {
+      v.currentTime = 0;
+      void v.play().catch(() => {});
+    }
     a.play().then(
       () => {
         setNeedTap(false);
-        setOffset(0);
+        if (v && video) {
+          // la voce riparte col video: la mettiamo in pausa fino al momento giusto
+          a.pause();
+          timer.current = setTimeout(() => void a.play().catch(() => {}), VOICE_AT * 1000);
+          setOffset(VOICE_AT);
+        } else setOffset(0);
         setRun((r) => r + 1);
       },
       () => setNeedTap(true),
@@ -116,6 +141,7 @@ export function Welcome() {
   const upcoming = useMemo(() => runs.filter((r) => new Date(r.startsAt).getTime() > Date.now()).length, [runs]);
 
   function close() {
+    clearTimeout(timer.current);
     audio.current?.pause();
     setPhase("out");
     setTimeout(() => setPhase("off"), 300);
@@ -125,22 +151,21 @@ export function Welcome() {
 
   const name = me?.name.split(" ")[0];
   const hello = name ? `Hey ${name}!` : "Hey!";
-  // Le righe compaiono una alla volta, negli istanti in cui la voce le dice.
+  // Le frasi compaiono una alla volta sopra di lei mentre corre, negli istanti in cui la voce le dice.
   let lines: Line[];
   if (first)
     lines = [
-      { text: "Benvenuto su Nafas!", at: 0.7 },
+      { text: `${hello} Benvenuto su Nafas!`, at: 0.2 },
       { text: "Grazie per essere qui!", at: 2.3 },
       { text: "Nafas significa respiro.", arabic: "نَفَس", at: 4.1 },
       { text: "Quindi respira, il resto viene correndo!", at: 6.4 },
-      { text: "Concediti ancora una volta la possibilità di stupirti e meravigliarti di te stesso.", at: 9.8 },
+      { text: "Concediti ancora una volta la possibilità di stupirti e meravigliarti di te stesso.", at: 9.7 },
     ];
   else
     lines = [
-      { text: "Che bello rivederti.", at: 0.6 },
-      { text: pick === LINES.length && !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[pick % LINES.length], at: 1.6 },
+      { text: `${hello} Che bello rivederti.`, at: 0.4 },
+      { text: pick === LINES.length && !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[pick % LINES.length], at: 3 },
     ];
-  const base = offset ?? 99;
 
   return (
     <div
@@ -152,28 +177,52 @@ export function Welcome() {
     >
       {video && (
         <div className="welcome-video-wrap" aria-hidden>
-          <video className="welcome-video" poster="/benvenuto.jpg" autoPlay muted playsInline preload="auto" aria-hidden>
+          <video
+            ref={videoEl}
+            className="welcome-video"
+            poster="/benvenuto.jpg"
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden
+            onPlaying={startClock}
+          >
             <source src="/benvenuto.webm" type="video/webm" />
             <source src={WELCOME_VIDEO} type="video/mp4" onError={() => setVideo(false)} />
           </video>
         </div>
       )}
       <div className="welcome-inner" onClick={(e) => e.stopPropagation()}>
-        <div className="welcome-bubble" key={`b${run}`} style={{ animationDelay: `${base}s` }}>
-          <b id="welcome-hello">{hello}</b>
-          {lines.map((l, i) => (
-            <p key={`${run}-${i}`} className="welcome-line" style={{ animationDelay: `${base + l.at}s` }}>
-              {l.text}
-              {l.arabic && (
-                <>
-                  {" "}
-                  <span className="welcome-ar" lang="ar" dir="rtl">
-                    {l.arabic}
-                  </span>
-                </>
-              )}
-            </p>
-          ))}
+        <h2 id="welcome-hello" className="sr-only">
+          {hello}
+        </h2>
+        <div className="welcome-caps" aria-live="polite">
+          {offset !== null &&
+            lines.map((l, i) => {
+              const next = lines[i + 1];
+              const last = !next;
+              return (
+                <p
+                  key={`${run}-${i}`}
+                  className={`welcome-cap ${last ? "welcome-cap-last" : ""}`}
+                  style={{
+                    animationDelay: `${offset + l.at}s`,
+                    animationDuration: last ? "0.6s" : `${next.at - l.at}s`,
+                  }}
+                >
+                  {l.text}
+                  {l.arabic && (
+                    <>
+                      {" "}
+                      <span className="welcome-ar" lang="ar" dir="rtl">
+                        {l.arabic}
+                      </span>
+                    </>
+                  )}
+                </p>
+              );
+            })}
         </div>
         <div className="omino-stage">{!video && <Omino3D fallback={<Omino />} />}</div>
         {needTap && (
