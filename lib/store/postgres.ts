@@ -26,6 +26,7 @@ function toRunner(r: Row): Runner {
     easyPace: Number(r.easyPace),
     marathonPace: Number(r.marathonPace),
     neighborhood: String(r.neighborhood),
+    dreamId: opt(r.dreamId),
     goalRace: opt(r.goalRace),
     bio: opt(r.bio),
     avatarVersion: r.avatarUpdatedAt ? String(new Date(iso(r.avatarUpdatedAt)).getTime()) : undefined,
@@ -34,7 +35,7 @@ function toRunner(r: Row): Runner {
 }
 
 /** Colonne del profilo, senza la foto (che può essere pesante). */
-const RUNNER_COLS = "id, name, easy_pace, marathon_pace, neighborhood, goal_race, bio, avatar_updated_at, created_at";
+const RUNNER_COLS = "id, name, easy_pace, marathon_pace, neighborhood, dream_id, goal_race, bio, avatar_updated_at, created_at";
 
 const toGroupMessage = (m: Row): GroupMessage => ({
   id: String(m.id),
@@ -57,6 +58,7 @@ function toRun(r: Row, participants: string[], messages: Message[]): Run {
     maxParticipants: Number(r.maxParticipants),
     organizerId: String(r.organizerId),
     description: opt(r.description),
+    forRace: opt(r.forRace),
     createdAt: iso(r.createdAt),
     participants,
     messages,
@@ -217,11 +219,12 @@ export class PostgresStore implements Store {
           easyPace: r.easyPace,
           marathonPace: r.marathonPace,
           neighborhood: r.neighborhood,
+          dreamId: r.dreamId,
           goalRace: r.goalRace,
           bio: r.bio,
         };
         await tx`insert into runners ${tx(row)}
-          on conflict (id) do update set ${tx(row, "name", "easyPace", "marathonPace", "neighborhood", "goalRace", "bio")}`;
+          on conflict (id) do update set ${tx(row, "name", "easyPace", "marathonPace", "neighborhood", "dreamId", "goalRace", "bio")}`;
       }
       await tx`delete from runs where id like 'demo-%'`;
       for (const run of db.runs) {

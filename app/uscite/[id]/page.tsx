@@ -13,6 +13,7 @@ import { TZ, formatStamp, formatTime } from "../../../lib/time";
 import { endTime } from "../../../lib/ui";
 import { Avatar } from "../../../components/Avatar";
 import { MessageMenu } from "../../../components/MessageMenu";
+import { getDream } from "../../../lib/dreams";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 
 export default function RunPage() {
@@ -127,6 +128,12 @@ export default function RunPage() {
         </div>
         <div className="big-time">{formatTime(run.startsAt)}</div>
         <h1>{run.title}</h1>
+        {getDream(run.forRace) && (
+          <Link href={`/gare/${run.forRace}`} className="prep-link">
+            <Icon name="medal" size={16} /> Preparazione per {getDream(run.forRace)!.name}
+            {me?.dreamId === run.forRace && " · il tuo sogno"}
+          </Link>
+        )}
       </header>
 
       <div className="tiles3">

@@ -98,6 +98,7 @@ export function runnerFields(input: RunnerInput): RunnerInput {
     easyPace: input.easyPace,
     marathonPace: input.marathonPace,
     neighborhood: input.neighborhood,
+    dreamId: input.dreamId,
     goalRace: input.goalRace,
     bio: input.bio,
   };

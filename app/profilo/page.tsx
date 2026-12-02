@@ -9,6 +9,7 @@ import { PaceInput } from "../../components/PaceInput";
 import { PhotoBox } from "../../components/PhotoBox";
 import { Avatar } from "../../components/Avatar";
 import { ZoneSelect } from "../../components/ZoneSelect";
+import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
 import type { Runner } from "../../lib/types";
@@ -71,6 +72,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
   const [marathonPace, setMarathonPace] = useState<number | null>(null);
   const [neighborhood, setNeighborhood] = useState("");
   const [goalRace, setGoalRace] = useState("");
+  const [dream, setDream] = useState("");
   const [bio, setBio] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -82,7 +84,8 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
     setEasyPace(me.easyPace);
     setMarathonPace(me.marathonPace);
     setNeighborhood(me.neighborhood);
-    setGoalRace(me.goalRace ?? "");
+    setGoalRace(me.dreamId ? "" : (me.goalRace ?? ""));
+    setDream(me.dreamId ?? (me.goalRace ? "altro" : ""));
     setBio(me.bio ?? "");
   }, [me]);
 
@@ -97,7 +100,8 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
     setBusy(true);
     try {
       const isNew = !me;
-      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, goalRace, bio });
+      const dreamId = dream && dream !== "altro" ? dream : undefined;
+      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, dreamId, goalRace: dream === "altro" ? goalRace : "", bio });
       if (isNew) router.push(next);
       else setSaved(true);
     } catch (e) {
@@ -132,15 +136,20 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
         <small>Un quartiere di Milano o un comune vicino. Non salviamo il tuo indirizzo: solo la zona.</small>
       </label>
 
-      <label className="field">
-        <span>Gara obiettivo (facoltativa)</span>
-        <input
-          value={goalRace}
-          onChange={(e) => setGoalRace(e.target.value)}
-          placeholder="Es. Milano Marathon 2027"
-          maxLength={60}
-        />
-      </label>
+      <div className="field">
+        <span>Il mio sogno</span>
+        <DreamSelect value={dream} onChange={setDream} />
+        {dream === "altro" && (
+          <input
+            value={goalRace}
+            onChange={(e) => setGoalRace(e.target.value)}
+            placeholder="Es. Maratona di Berlino 2027"
+            maxLength={60}
+            aria-label="Il mio sogno, scritto a mano"
+          />
+        )}
+        <small>Ti facciamo incontrare chi corre verso lo stesso traguardo, con un ritmo simile al tuo.</small>
+      </div>
 
       <label className="field">
         <span>Due righe su di te (facoltativo)</span>

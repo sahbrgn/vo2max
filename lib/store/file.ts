@@ -124,12 +124,14 @@ export class FileStore implements Store {
         Object.assign(existing, input);
         // In JSON un campo svuotato non va salvato come null.
         if (!existing.goalRace) delete existing.goalRace;
+        if (!existing.dreamId) delete existing.dreamId;
         if (!existing.bio) delete existing.bio;
         if (zoneChanged) joinGroup(db, input.neighborhood, existing.id);
         return existing;
       }
       const created: Runner = { id: newId("u"), ...input, createdAt: new Date().toISOString() };
       if (!created.goalRace) delete created.goalRace;
+      if (!created.dreamId) delete created.dreamId;
       if (!created.bio) delete created.bio;
       db.runners.push(created);
       joinGroup(db, created.neighborhood, created.id);
@@ -145,6 +147,7 @@ export class FileStore implements Store {
       const run: Run = {
         id: newId("r"),
         ...input,
+        ...(input.forRace ? {} : { forRace: undefined }),
         organizerId,
         participants: [organizerId],
         messages: [],

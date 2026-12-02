@@ -30,6 +30,8 @@ const PATHS = {
   send: '<path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/>',
   camera: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 5 3h4l3 5.5M15.5 10.5 19 3h-4l-2 3.7"/><path d="M12 12.8v4.4"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -14,6 +14,9 @@ export interface Runner {
   marathonPace: number;
   /** Id del quartiere di riferimento (vedi lib/milano.ts). */
   neighborhood: string;
+  /** Il mio sogno, se scelto dal catalogo (lib/dreams.ts). */
+  dreamId?: string;
+  /** Il mio sogno come testo: il nome dal catalogo o quello scritto a mano. */
   goalRace?: string;
   bio?: string;
   /** Presente se il runner ha una foto profilo: cambia a ogni nuova foto (per la cache). */
@@ -45,6 +48,8 @@ export interface Run {
   organizerId: string;
   participants: string[];
   description?: string;
+  /** Uscita di preparazione per questo sogno del catalogo. */
+  forRace?: string;
   messages: Message[];
   createdAt: string;
 }

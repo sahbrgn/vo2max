@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../components/AppState";
 import { Icon, type IconName } from "../../components/Icon";
 import { PaceInput } from "../../components/PaceInput";
@@ -13,6 +13,7 @@ import { estimatedMinutes, formatDuration, formatPace } from "../../lib/pace";
 import { TZ, fromRome, romeDayAt, romeParts } from "../../lib/time";
 import { RUN_TYPE_LABEL, type Run, type RunType } from "../../lib/types";
 import { suggestTitle } from "../../lib/ui";
+import { DREAMS, getDream } from "../../lib/dreams";
 
 const TYPES: { type: RunType; icon: IconName; hint: string; km: number }[] = [
   { type: "easy", icon: "leaf", hint: "Ritmo tranquillo, si chiacchiera", km: 8 },
@@ -39,6 +40,15 @@ export default function NewRunPage() {
   const [title, setTitle] = useState("");
   const [titleEdited, setTitleEdited] = useState(false);
   const [description, setDescription] = useState("");
+  const [forRace, setForRace] = useState<string | null>(null);
+
+  // Preparazione per: la gara da cui arrivo (?gara=…) o il mio sogno.
+  useEffect(() => {
+    if (forRace !== null) return;
+    const fromUrl = new URLSearchParams(window.location.search).get("gara");
+    if (getDream(fromUrl)) setForRace(fromUrl!);
+    else if (me) setForRace(me.dreamId ?? "");
+  }, [me, forRace]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -124,6 +134,7 @@ export default function NewRunPage() {
         paceMax,
         maxParticipants,
         description,
+        forRace: forRace || undefined,
       });
       router.push(`/uscite/${run.id}`);
     } catch (e) {
@@ -320,6 +331,18 @@ export default function NewRunPage() {
               }}
               maxLength={80}
             />
+          </label>
+          <label className="field">
+            <span>Preparazione per (facoltativo)</span>
+            <select value={forRace ?? ""} onChange={(e) => setForRace(e.target.value)}>
+              <option value="">Nessuna gara in particolare</option>
+              {DREAMS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <small>Chi ha lo stesso sogno vedrà l&apos;uscita tra quelle di preparazione.</small>
           </label>
           <label className="field">
             <span>Note per il gruppo (facoltative)</span>

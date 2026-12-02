@@ -10,6 +10,7 @@ import { RUN_TYPE_LABEL, type Run, type Runner } from "../lib/types";
 import { FitBadge } from "./FitBadge";
 import { Icon } from "./Icon";
 import { JoinButton } from "./JoinButton";
+import { getDream } from "../lib/dreams";
 
 /** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
 export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
@@ -39,6 +40,12 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
       <h3>
         <Link href={`/uscite/${run.id}`}>{run.title}</Link>
       </h3>
+      {getDream(run.forRace) && (
+        <p className="prep-tag">
+          <Icon name="medal" size={14} /> Verso {getDream(run.forRace)!.short}
+          {me && me.dreamId === run.forRace && " · il tuo sogno"}
+        </p>
+      )}
       <p className="place">
         <Icon name="pin" size={16} />
         {mp?.name ?? run.meetingPoint}

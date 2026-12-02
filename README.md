@@ -24,6 +24,9 @@ in basso (Uscite, Mappa, Organizza, Profilo), schede con giorno e ora, luogo, km
 - **Iscrizione e chat** per ogni uscita.
 - **Gruppi di zona**: uno per ogni quartiere e comune, con chat aggiornata ogni pochi secondi, membri e prossime
   uscite della zona. Si entra in automatico nel gruppo della propria zona; ci si può unire ad altri o uscirne.
+- **Il sogno comune**: nel profilo "Il mio sogno" (una gara di Milano e dintorni, un traguardo personale o testo
+  libero); in home "Corrono verso il tuo stesso sogno" (stesso obiettivo, ritmo simile) e le uscite di preparazione;
+  pagina **Gare** con chi si prepara per ogni gara. Le date delle gare in `lib/dreams.ts` sono indicative.
 - **Foto profilo** facoltativa (ridotta nel telefono prima dell'invio).
 - **Sicurezza nelle chat**: segnalazione dei messaggi (nascosti a tutti dopo 3 segnalazioni), blocco degli utenti.
 - **Organizza un'uscita** in 5 passi guidati, con ritmo e titolo proposti in base al profilo.

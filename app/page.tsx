@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "../components/AppState";
 import { FilterSheet } from "../components/FilterSheet";
 import { Avatar } from "../components/Avatar";
+import { DreamSection } from "../components/DreamSection";
 import { Brand, SUBTITLE, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
@@ -15,7 +16,7 @@ import { formatDayShort, formatTime } from "../lib/time";
 import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, type QuickFilter } from "../lib/ui";
 
 export default function HomePage() {
-  const { runs, me, loggedIn, loading, error } = useApp();
+  const { runs, runners, me, loggedIn, loading, error } = useApp();
   const [quick, setQuick] = useState<QuickFilter>("tutte");
   const [advanced, setAdvanced] = useState<RunFilters>({});
   const [sheet, setSheet] = useState(false);
@@ -39,6 +40,9 @@ export default function HomePage() {
       <div className="topbar">
         <Brand />
         <div className="topbar-actions">
+          <Link href="/gare" className="icon-btn" aria-label="Gare">
+            <Icon name="medal" size={20} />
+          </Link>
           <Link href="/mappa" className="icon-btn" aria-label="Mappa dei ritrovi">
             <Icon name="map" size={20} />
           </Link>
@@ -112,6 +116,8 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {me && quick === "tutte" && advancedCount === 0 && <DreamSection me={me} runners={runners} runs={runs} />}
 
       {showRecommended && (
         <section className="section">

@@ -1,3 +1,4 @@
+import { getDream } from "./dreams";
 import { romeDayAt } from "./time";
 import type { Db, Run, Runner } from "./types";
 
@@ -214,6 +215,37 @@ export function buildSeed(now = new Date()): Db {
       description: "Il lungo più lungo del blocco. Percorso nel verde, giro da 8 km da ripetere 4 volte (punto acqua alla partenza).",
     }),
   ];
+
+  // Il sogno di ogni runner di esempio (Berlino e Valencia restano scritti a mano).
+  const DREAM_OF: Record<string, string> = {
+    "u-giulia": "milano-marathon",
+    "u-marco": "milano-marathon",
+    "u-chiara": "milano-marathon",
+    "u-davide": "milano-marathon",
+    "u-fede": "milano-marathon",
+    "u-sara": "stramilano",
+    "u-paolo": "goal-marathon",
+    "u-anna": "deejay-ten",
+  };
+  for (const r of runners) {
+    const d = getDream(DREAM_OF[r.id]);
+    if (d) {
+      r.dreamId = d.id;
+      r.goalRace = d.name;
+    }
+  }
+  // Uscite di preparazione.
+  const PREP: [string, string][] = [
+    ["Naviglio Grande", "milano-marathon"],
+    ["Martesana 22", "milano-marathon"],
+    ["Idroscalo", "milano-marathon"],
+    ["32 km", "milano-marathon"],
+    ["Parco di Monza", "stramilano"],
+  ];
+  for (const run of runs) {
+    const match = PREP.find(([t]) => run.title.includes(t));
+    if (match) run.forRace = match[1];
+  }
 
   // Qualche messaggio nei gruppi di zona.
   const g = (id: string, zoneId: string, authorId: string, hoursAgo: number, text: string) => ({

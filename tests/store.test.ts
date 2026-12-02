@@ -250,6 +250,22 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect((await store.getGroup("lambrate", a.id)).messages.some((m) => m.authorId === b.id)).toBe(true);
     });
 
+    it("sogno e uscite di preparazione vengono salvati", async () => {
+      const r = await store.saveRunner(undefined, { ...runner("Sogno"), dreamId: "milano-marathon", goalRace: "Milano Marathon" });
+      expect(await store.getRunner(r.id)).toMatchObject({ dreamId: "milano-marathon", goalRace: "Milano Marathon" });
+      await store.saveRunner(r.id, { ...runner("Sogno"), goalRace: "Berlino" });
+      const after = await store.getRunner(r.id);
+      expect(after?.dreamId).toBeUndefined();
+      expect(after?.goalRace).toBe("Berlino");
+      const created = await store.createRun(r.id, runInput({ forRace: "milano-marathon" }));
+      if (!created.ok) throw new Error(created.error);
+      const inState = (await store.getState()).runs.find((x) => x.id === created.value.id)!;
+      expect(inState.forRace).toBe("milano-marathon");
+      const plain = await store.createRun(r.id, runInput());
+      if (!plain.ok) throw new Error(plain.error);
+      expect((await store.getState()).runs.find((x) => x.id === plain.value.id)!.forRace).toBeUndefined();
+    });
+
     it("foto profilo", async () => {
       const r = await store.saveRunner(undefined, runner("Foto"));
       expect(await store.getAvatar(r.id)).toBeNull();

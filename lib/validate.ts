@@ -1,3 +1,4 @@
+import { getDream } from "./dreams";
 import { getMeetingPoint, getNeighborhood } from "./milano";
 import type { Run, Runner, RunType } from "./types";
 
@@ -8,7 +9,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const isPace = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 150 && v <= 720;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-export type RunnerInput = Pick<Runner, "name" | "easyPace" | "marathonPace" | "neighborhood" | "goalRace" | "bio">;
+export type RunnerInput = Pick<Runner, "name" | "easyPace" | "marathonPace" | "neighborhood" | "dreamId" | "goalRace" | "bio">;
 
 export function validateRunner(body: Record<string, unknown>): Result<RunnerInput> {
   const name = str(body.name, 40);
@@ -19,6 +20,9 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
     return { ok: false, error: "Il ritmo maratona dovrebbe essere più veloce del ritmo facile." };
   const neighborhood = str(body.neighborhood, 40);
   if (!getNeighborhood(neighborhood)) return { ok: false, error: "Scegli un quartiere o un comune." };
+  const dreamId = str(body.dreamId, 40) || undefined;
+  const dream = getDream(dreamId);
+  if (dreamId && !dream) return { ok: false, error: "Sogno non valido." };
   return {
     ok: true,
     value: {
@@ -26,7 +30,9 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
       easyPace: body.easyPace,
       marathonPace: body.marathonPace,
       neighborhood,
-      goalRace: str(body.goalRace, 60) || undefined,
+      dreamId: dream?.id,
+      // Dal catalogo il nome è quello ufficiale; altrimenti il testo scritto a mano.
+      goalRace: dream ? dream.name : str(body.goalRace, 60) || undefined,
       bio: str(body.bio, 200) || undefined,
     },
   };
@@ -34,7 +40,16 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
 
 export type RunInput = Pick<
   Run,
-  "title" | "type" | "startsAt" | "meetingPoint" | "distanceKm" | "paceMin" | "paceMax" | "maxParticipants" | "description"
+  | "title"
+  | "type"
+  | "startsAt"
+  | "meetingPoint"
+  | "distanceKm"
+  | "paceMin"
+  | "paceMax"
+  | "maxParticipants"
+  | "description"
+  | "forRace"
 >;
 
 export function validateRun(body: Record<string, unknown>, now = new Date()): Result<RunInput> {
@@ -54,6 +69,8 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
   const maxParticipants = Number(body.maxParticipants);
   if (!(Number.isInteger(maxParticipants) && maxParticipants >= 2 && maxParticipants <= 50))
     return { ok: false, error: "I partecipanti devono essere tra 2 e 50." };
+  const forRace = str(body.forRace, 40) || undefined;
+  if (forRace && !getDream(forRace)) return { ok: false, error: "Sogno non valido." };
   return {
     ok: true,
     value: {
@@ -66,6 +83,7 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
       paceMax: body.paceMax,
       maxParticipants,
       description: str(body.description, 600) || undefined,
+      forRace,
     },
   };
 }

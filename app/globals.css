@@ -1817,3 +1817,180 @@ details.more summary::-webkit-details-marker {
   flex-direction: column;
   min-width: 0;
 }
+
+
+/* --- Il sogno comune ---------------------------------------- */
+
+.dream-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.dream-ico {
+  flex: 0 0 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.dream-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dream-main b {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.15rem;
+}
+
+.dream-main small {
+  color: var(--muted);
+}
+
+.sub-title {
+  font-size: 0.95rem;
+  margin: 18px 2px 10px;
+}
+
+.mates {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+}
+
+.mates::-webkit-scrollbar {
+  display: none;
+}
+
+.mate {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.mate small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.mate .badge {
+  font-size: 0.66rem;
+  padding: 2px 7px;
+}
+
+.prep-tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.prep-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--on-glow);
+  text-decoration: none;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
+}
+
+.race-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.race-card > .btn {
+  align-self: flex-start;
+  margin-left: 72px;
+}
+
+.race-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.race-date {
+  flex: 0 0 58px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.race-date b {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.5rem;
+}
+
+.race-date small {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.race-goal b {
+  font-size: 1.2rem;
+}
+
+.race-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.race-main small {
+  color: var(--muted);
+}
+
+.race-people {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}

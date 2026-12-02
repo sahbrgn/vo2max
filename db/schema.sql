@@ -130,3 +130,10 @@ alter table group_members enable row level security;
 alter table group_messages enable row level security;
 alter table message_reports enable row level security;
 alter table blocks enable row level security;
+
+-- Il sogno comune -----------------------------------------------------
+
+alter table runners add column if not exists dream_id text;
+alter table runs add column if not exists for_race text;
+create index if not exists runners_dream_idx on runners (dream_id);
+create index if not exists runs_for_race_idx on runs (for_race);
