@@ -75,7 +75,7 @@ Testi proposti (modificali come vuoi):
 **Descrizione completa**:
 
 ```
-Non correre il lungo da solo.
+Il respiro di chi torna a stupirsi.
 
 Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi. (Nafas, in arabo, significa "respiro".)
 
