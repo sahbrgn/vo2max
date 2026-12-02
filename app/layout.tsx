@@ -6,6 +6,7 @@ import { AppStateProvider } from "../components/AppState";
 import { BottomNav } from "../components/BottomNav";
 import { ServiceWorker } from "../components/ServiceWorker";
 import { Splash } from "../components/Splash";
+import { Welcome } from "../components/Welcome";
 import { THEME_SCRIPT } from "../components/theme";
 
 // Carattere del logo e dei titoli (Outfit, licenza SIL OFL: vedi app/fonts/OFL.txt).
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppStateProvider>
           <main className="page">{children}</main>
           <BottomNav />
+          <Welcome />
         </AppStateProvider>
         <Splash />
         <ServiceWorker />
