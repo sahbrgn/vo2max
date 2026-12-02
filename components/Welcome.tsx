@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "./AppState";
 import { Omino3D } from "./Omino3D";
 
-/** Video del benvenuto (es. generato con Kling). Se manca, si usa l'omino 3D disegnato dal browser. */
+/** Video del benvenuto (generato con Kling). Se non si carica, si usa l'omino 3D disegnato dal browser. */
 const WELCOME_VIDEO = "/benvenuto.mp4";
 
 const FIRST_KEY = "nafas.welcome.first";
@@ -52,8 +52,7 @@ export function Welcome() {
     setPick(Math.floor(Math.random() * (LINES.length + 1)));
     // Nell'app installata aspettiamo che sparisca il logo di avvio.
     const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const t = setTimeout(() => setPhase("on"), standalone ? 1300 : 350);
     return () => clearTimeout(t);
   }, []);
@@ -75,11 +74,12 @@ export function Welcome() {
   if (phase === "off") return null;
 
   const name = me?.name.split(" ")[0];
-  const hello = name ? `Ciao ${name}!` : "Ciao!";
-  let line: string;
-  if (first) line = "Ti do il benvenuto in Nafas, il run club di chi corre a Milano. Qui trovi un'uscita vicino a te, al tuo passo.";
-  else if (pick === LINES.length) line = !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[0];
-  else line = LINES[pick];
+  const hello = name ? `Hey ${name}!` : "Hey!";
+  // Le righe compaiono una alla volta, con una pausa tra l'una e l'altra.
+  let lines: string[];
+  if (first) lines = ["Benvenuto su Nafas!", "Grazie per essere qui!"];
+  else if (pick === LINES.length) lines = ["Che bello rivederti.", !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[0]];
+  else lines = ["Che bello rivederti.", LINES[pick]];
 
   return (
     <div
@@ -90,21 +90,21 @@ export function Welcome() {
       onClick={close}
     >
       {video && (
-        <video
-          className="welcome-video"
-          src={WELCOME_VIDEO}
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          onError={() => setVideo(false)}
-          aria-hidden
-        />
+        <div className="welcome-video-wrap" aria-hidden>
+          <video className="welcome-video" poster="/benvenuto.jpg" autoPlay muted playsInline preload="auto" aria-hidden>
+            <source src="/benvenuto.webm" type="video/webm" />
+            <source src={WELCOME_VIDEO} type="video/mp4" onError={() => setVideo(false)} />
+          </video>
+        </div>
       )}
       <div className="welcome-inner" onClick={(e) => e.stopPropagation()}>
         <div className="welcome-bubble">
           <b id="welcome-hello">{hello}</b>
-          <p>{line}</p>
+          {lines.map((l, i) => (
+            <p key={i} className="welcome-line" style={{ animationDelay: `${(video ? 4.5 : 2.3) + i * 0.9}s` }}>
+              {l}
+            </p>
+          ))}
         </div>
         <div className="omino-stage">{!video && <Omino3D fallback={<Omino />} />}</div>
         <button className="btn btn-primary btn-lg welcome-go" onClick={close} autoFocus>
