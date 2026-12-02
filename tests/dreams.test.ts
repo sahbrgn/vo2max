@@ -19,11 +19,17 @@ describe("il sogno comune", () => {
     expect(getDream("milano21")).toMatchObject({ date: "2027-11-28", confirmed: true });
     expect(getDream("deejay-ten")?.confirmed).toBe(false);
     expect(raceWhen(getDream("deejay-ten")!)).toBe("ottobre 2027 · data da confermare");
+    expect(raceWhen(getDream("monza21")!)).toBe("inizio ottobre 2027 · data da confermare");
+    expect(getDream("run-for-life")).toMatchObject({ date: "2027-03-07", confirmed: true, city: "Monza" });
+    for (const d of DREAMS.filter((x) => x.kind === "gara")) {
+      expect(d.sources?.length).toBeGreaterThan(0);
+      expect(d.distances?.[0]).toBe(d.distanceKm);
+    }
     expect(raceCountdown(getDream("deejay-ten")!, NOW)).toBeUndefined();
     expect(raceWhen(getDream("milano-marathon")!)).toBe("4 aprile 2027");
     expect(raceCountdown(getDream("milano-marathon")!, NOW)).toBe("tra 18 settimane");
     for (const d of DREAMS.filter((x) => x.kind === "gara")) expect(d.date! > "2026-12-01").toBe(true);
-    expect(upcomingRaces(NOW).map((d) => d.id)).toEqual(["stramilano", "milano-marathon", "deejay-ten", "milano21"]);
+    expect(upcomingRaces(NOW).map((d) => d.id)).toEqual(["run-for-life", "stramilano", "milano-marathon", "10kappa-monza", "monza21", "deejay-ten", "milano21"]);
   });
 
   it("stesso sogno: dal catalogo o con lo stesso testo scritto a mano", () => {
@@ -78,5 +84,31 @@ describe("il sogno comune", () => {
     expect(v.ok && v.value.forRace).toBe("milano-marathon");
     expect(validateRun({ ...run, forRace: "boh" }, NOW).ok).toBe(false);
     expect(getDream("goal-half")?.distanceKm).toBe(21.1);
+  });
+});
+
+describe("pagina Gare: filtri, preparazione, calendario", () => {
+  it("filtra per distanza offerta", async () => {
+    const { offers, distanceKind } = await import("../lib/dreams");
+    expect(distanceKind(42.2)).toBe("maratona");
+    expect(distanceKind(21.1)).toBe("mezza");
+    expect(offers(getDream("stramilano")!, "5")).toBe(true);
+    expect(offers(getDream("milano-marathon")!, "10")).toBe(false);
+  });
+
+  it("consiglio sulla preparazione", async () => {
+    const { prepAdvice } = await import("../lib/dreams");
+    expect(prepAdvice(getDream("milano-marathon")!, NOW)).toMatch(/16-20 settimane: è il momento giusto/);
+    expect(prepAdvice(getDream("milano21")!, NOW)).toMatch(/hai tutto il tempo/);
+    expect(prepAdvice(getDream("goal-10k")!, NOW)).toBeUndefined();
+  });
+
+  it("evento da calendario solo per le date confermate", async () => {
+    const { raceIcs } = await import("../lib/dreams");
+    const ics = raceIcs(getDream("milano-marathon")!)!;
+    expect(ics).toContain("DTSTART;VALUE=DATE:20270404");
+    expect(ics).toContain("DTEND;VALUE=DATE:20270405");
+    expect(ics).toContain("SUMMARY:Milano Marathon");
+    expect(raceIcs(getDream("deejay-ten")!)).toBeUndefined();
   });
 });

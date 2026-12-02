@@ -7,7 +7,7 @@ import { Avatar } from "../../../components/Avatar";
 import { DreamButton } from "../../../components/DreamButton";
 import { Icon } from "../../../components/Icon";
 import { RunCard } from "../../../components/RunCard";
-import { getDream, preparing, prepRuns, raceCountdown, raceWhen, similarPace } from "../../../lib/dreams";
+import { fmtKm, getDream, prepAdvice, preparing, prepRuns, raceCountdown, raceIcs, raceWhen, similarPace } from "../../../lib/dreams";
 import { getNeighborhood } from "../../../lib/milano";
 import { formatPace } from "../../../lib/pace";
 
@@ -42,7 +42,7 @@ export default function RacePage() {
       <header className="detail-head">
         <div className="kicker">
           <Icon name="medal" size={16} />
-          {dream.kind === "gara" ? `Gara · ${dream.city}` : "Traguardo personale"}
+          {dream.kind === "gara" ? `Gara · ${[dream.place, dream.city].filter(Boolean).join(", ")}` : "Traguardo personale"}
         </div>
         <h1 style={{ fontSize: "2rem", marginTop: 8 }}>{dream.name}</h1>
         {dream.date && (
@@ -50,17 +50,37 @@ export default function RacePage() {
             {raceWhen(dream)}
           </p>
         )}
-        {dream.site && (
-          <a href={dream.site} target="_blank" rel="noreferrer" className="prep-link">
-            Sito ufficiale ↗
-          </a>
+        {dream.distances && (
+          <div className="km-chips" style={{ marginTop: 12 }}>
+            {dream.distances.map((km) => (
+              <span key={km} className="km-chip km-chip-lg">
+                {fmtKm(km)} km
+              </span>
+            ))}
+          </div>
         )}
+        <div className="race-actions">
+          {raceIcs(dream) && (
+            <a
+              className="prep-link"
+              download={`${dream.id}.ics`}
+              href={`data:text/calendar;charset=utf-8,${encodeURIComponent(raceIcs(dream)!)}`}
+            >
+              <Icon name="cal" size={16} /> Aggiungi al calendario
+            </a>
+          )}
+          {dream.site && (
+            <a href={dream.site} target="_blank" rel="noreferrer" className="prep-link">
+              Sito della gara ↗
+            </a>
+          )}
+        </div>
       </header>
 
       <div className="tiles3">
         <div className="tile">
-          <b>{String(dream.distanceKm).replace(".", ",")}</b>
-          <span>km</span>
+          <b>{fmtKm(dream.distanceKm)}</b>
+          <span>{dream.distances && dream.distances.length > 1 ? "km max" : "km"}</span>
         </div>
         <div className="tile">
           <b className={raceCountdown(dream) ? "long" : ""}>{raceCountdown(dream)?.replace("tra ", "") ?? (dream.date ? "?" : "—")}</b>
@@ -71,6 +91,13 @@ export default function RacePage() {
           <span>si preparano</span>
         </div>
       </div>
+
+      {prepAdvice(dream) && (
+        <p className="note" style={{ marginTop: 4 }}>
+          <Icon name="clock" size={20} />
+          <span>{prepAdvice(dream)}</span>
+        </p>
+      )}
 
       <section className="section">
         <div className="section-title">
@@ -118,6 +145,21 @@ export default function RacePage() {
           <Icon name="plus" size={20} /> Organizza un&apos;uscita di preparazione
         </Link>
       </section>
+
+      {dream.sources && (
+        <p className="muted small" style={{ marginTop: 18 }}>
+          Fonti:{" "}
+          {dream.sources.map((src, i) => (
+            <span key={src.url}>
+              {i > 0 && ", "}
+              <a href={src.url} target="_blank" rel="noreferrer" className="muted">
+                {src.label}
+              </a>
+            </span>
+          ))}
+          {!dream.confirmed && dream.date && " · data non ancora pubblicata dall'organizzatore"}
+        </p>
+      )}
 
       <div className="cta-space" />
       <div className="cta-bar">

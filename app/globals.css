@@ -1994,3 +1994,38 @@ details.more summary::-webkit-details-marker {
   gap: 8px;
   margin-top: 4px;
 }
+
+.km-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.km-chip {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.km-chip-lg {
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  color: var(--on-glow);
+  background: var(--chip-bg);
+  border-color: var(--chip-line);
+}
+
+.race-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.race-card.is-mine {
+  border-color: var(--text);
+}
