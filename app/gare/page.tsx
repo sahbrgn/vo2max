@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApp } from "../../components/AppState";
 import { Avatar } from "../../components/Avatar";
 import { DreamButton } from "../../components/DreamButton";
-import { DREAMS, countdown, preparing, prepRuns, upcomingRaces, type Dream } from "../../lib/dreams";
+import { DREAMS, preparing, prepRuns, raceCountdown, upcomingRaces, type Dream } from "../../lib/dreams";
 import { TZ } from "../../lib/time";
 
 export default function RacesPage() {
@@ -20,7 +20,7 @@ export default function RacesPage() {
         <Link href={`/gare/${d.id}`} className="race-link">
           {date ? (
             <span className="race-date">
-              <b>{date.toLocaleDateString("it-IT", { timeZone: TZ, day: "numeric" })}</b>
+              <b>{d.confirmed ? date.toLocaleDateString("it-IT", { timeZone: TZ, day: "numeric" }) : "?"}</b>
               <small>{date.toLocaleDateString("it-IT", { timeZone: TZ, month: "short" })}</small>
             </span>
           ) : (
@@ -32,7 +32,7 @@ export default function RacesPage() {
           <span className="race-main">
             <b>{d.name}</b>
             <small>
-              {d.date ? `${countdown(d.date)} · ` : ""}
+              {d.date ? `${raceCountdown(d) ?? "data da confermare"} · ` : ""}
               {String(d.distanceKm).replace(".", ",")} km
               {prep > 0 && ` · ${prep} ${prep === 1 ? "uscita" : "uscite"} di preparazione`}
             </small>
@@ -63,7 +63,7 @@ export default function RacesPage() {
           <h2>Milano e dintorni</h2>
         </div>
         <div className="stack">{upcomingRaces().map(card)}</div>
-        <p className="muted small">Date indicative: verificale sul sito ufficiale di ogni gara.</p>
+        <p className="muted small">Date dai siti ufficiali delle gare.</p>
       </section>
 
       <section className="section">

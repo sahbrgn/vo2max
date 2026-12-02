@@ -3,8 +3,8 @@ import type { Run, Runner } from "./types";
 
 /**
  * "Il mio sogno": una gara di Milano e dintorni o un traguardo personale.
- * Le date delle gare sono INDICATIVE (in base agli anni passati): vanno verificate
- * sui siti ufficiali e aggiornate qui quando escono i calendari.
+ * Date verificate sui siti ufficiali il 2 dicembre 2026. Quando una data non è ancora
+ * pubblicata dall'organizzatore, `confirmed` è false e l'app mostra "data da confermare".
  */
 export interface Dream {
   id: string;
@@ -13,16 +13,61 @@ export interface Dream {
   /** Nome breve per etichette e badge. */
   short: string;
   distanceKm: number;
-  /** Solo per le gare: data indicativa, AAAA-MM-GG. */
+  /** Solo per le gare: AAAA-MM-GG. Se non confermata, serve solo per l'ordine e il mese. */
   date?: string;
+  /** La data è stata pubblicata dall'organizzatore. */
+  confirmed?: boolean;
+  /** Sito ufficiale della gara. */
+  site?: string;
   city?: string;
 }
 
 export const DREAMS: Dream[] = [
-  { id: "stramilano", kind: "gara", name: "Stramilano Half Marathon", short: "Stramilano", distanceKm: 21.1, date: "2027-03-21", city: "Milano" },
-  { id: "milano-marathon", kind: "gara", name: "Milano Marathon", short: "Milano Marathon", distanceKm: 42.2, date: "2027-04-11", city: "Milano" },
-  { id: "deejay-ten", kind: "gara", name: "Deejay Ten Milano", short: "Deejay Ten", distanceKm: 10, date: "2027-10-03", city: "Milano" },
-  { id: "milano21", kind: "gara", name: "Milano21 Half Marathon", short: "Milano21", distanceKm: 21.1, date: "2027-11-21", city: "Milano" },
+  {
+    id: "stramilano",
+    kind: "gara",
+    name: "Stramilano Half Marathon",
+    short: "Stramilano",
+    distanceKm: 21.1,
+    date: "2027-03-21",
+    confirmed: true,
+    site: "https://www.stramilano.it",
+    city: "Milano",
+  },
+  {
+    id: "milano-marathon",
+    kind: "gara",
+    name: "Milano Marathon",
+    short: "Milano Marathon",
+    distanceKm: 42.2,
+    date: "2027-04-04",
+    confirmed: true,
+    site: "https://www.milanomarathon.it",
+    city: "Milano",
+  },
+  {
+    id: "deejay-ten",
+    kind: "gara",
+    name: "Deejay Ten Milano",
+    short: "Deejay Ten",
+    distanceKm: 10,
+    // Non ancora pubblicata: di solito il primo weekend di ottobre.
+    date: "2027-10-03",
+    confirmed: false,
+    site: "https://www.deejay.it/deejayten/",
+    city: "Milano",
+  },
+  {
+    id: "milano21",
+    kind: "gara",
+    name: "Milano21 Half Marathon",
+    short: "Milano21",
+    distanceKm: 21.1,
+    date: "2027-11-28",
+    confirmed: true,
+    site: "https://followyourpassion.it/en/powerademilanohalfmarathon/",
+    city: "Milano",
+  },
   { id: "goal-10k", kind: "traguardo", name: "I miei primi 10 km", short: "Primi 10 km", distanceKm: 10 },
   { id: "goal-half", kind: "traguardo", name: "La mia prima mezza maratona", short: "Prima mezza", distanceKm: 21.1 },
   { id: "goal-marathon", kind: "traguardo", name: "La mia prima maratona", short: "Prima maratona", distanceKm: 42.2 },
@@ -93,4 +138,17 @@ export function upcomingRaces(now = new Date()): Dream[] {
 
 export function formatRaceDate(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Data da mostrare: completa se confermata, altrimenti solo il mese e "da confermare". */
+export function raceWhen(d: Dream): string {
+  if (!d.date) return "";
+  if (d.confirmed) return formatRaceDate(d.date);
+  const month = new Date(`${d.date}T12:00:00Z`).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  return `${month} · data da confermare`;
+}
+
+/** Conto alla rovescia solo per le date confermate. */
+export function raceCountdown(d: Dream, now = new Date()): string | undefined {
+  return d.date && d.confirmed ? countdown(d.date, now) : undefined;
 }

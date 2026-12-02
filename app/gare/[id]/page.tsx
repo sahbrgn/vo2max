@@ -7,7 +7,7 @@ import { Avatar } from "../../../components/Avatar";
 import { DreamButton } from "../../../components/DreamButton";
 import { Icon } from "../../../components/Icon";
 import { RunCard } from "../../../components/RunCard";
-import { countdown, formatRaceDate, getDream, preparing, prepRuns, similarPace } from "../../../lib/dreams";
+import { getDream, preparing, prepRuns, raceCountdown, raceWhen, similarPace } from "../../../lib/dreams";
 import { getNeighborhood } from "../../../lib/milano";
 import { formatPace } from "../../../lib/pace";
 
@@ -47,8 +47,13 @@ export default function RacePage() {
         <h1 style={{ fontSize: "2rem", marginTop: 8 }}>{dream.name}</h1>
         {dream.date && (
           <p className="flush" style={{ marginTop: 8, opacity: 0.85 }}>
-            {formatRaceDate(dream.date)} <span className="small">(data indicativa)</span>
+            {raceWhen(dream)}
           </p>
+        )}
+        {dream.site && (
+          <a href={dream.site} target="_blank" rel="noreferrer" className="prep-link">
+            Sito ufficiale ↗
+          </a>
         )}
       </header>
 
@@ -58,8 +63,8 @@ export default function RacePage() {
           <span>km</span>
         </div>
         <div className="tile">
-          <b className={dream.date ? "long" : ""}>{dream.date ? countdown(dream.date).replace("tra ", "") : "—"}</b>
-          <span>{dream.date ? "al via" : "quando vuoi"}</span>
+          <b className={raceCountdown(dream) ? "long" : ""}>{raceCountdown(dream)?.replace("tra ", "") ?? (dream.date ? "?" : "—")}</b>
+          <span>{raceCountdown(dream) ? "al via" : dream.date ? "da confermare" : "quando vuoi"}</span>
         </div>
         <div className="tile">
           <b>{people.length}</b>

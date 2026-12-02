@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { countdown, dreamLabel, dreamMates, getDream, prepRuns, similarPace } from "../lib/dreams";
+import { dreamLabel, dreamMates, getDream, prepRuns, raceCountdown, raceWhen, similarPace } from "../lib/dreams";
 import { getMeetingPoint } from "../lib/milano";
 import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
@@ -48,7 +48,7 @@ export function DreamSection({ me, runners, runs }: { me: Runner; runners: Map<s
         <span className="dream-main">
           <b>{label}</b>
           <small>
-            {dream?.date ? `${countdown(dream.date)} · ` : ""}
+            {dream?.date ? `${raceCountdown(dream) ?? raceWhen(dream)} · ` : ""}
             {mates.length === 0
               ? "Sei il primo: invita qualcuno!"
               : mates.length === 1

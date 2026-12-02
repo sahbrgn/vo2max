@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DREAMS, countdown, dreamLabel, dreamMates, getDream, preparing, prepRuns, sameDream, similarPace, upcomingRaces } from "../lib/dreams";
+import { DREAMS, countdown, dreamLabel, dreamMates, getDream, preparing, prepRuns, raceCountdown, raceWhen, sameDream, similarPace, upcomingRaces } from "../lib/dreams";
 import { buildSeed } from "../lib/seed";
 import type { Runner } from "../lib/types";
 import { validateRun, validateRunner } from "../lib/validate";
@@ -10,8 +10,18 @@ const base = (over: Partial<Runner>): Runner => ({
 });
 
 describe("il sogno comune", () => {
-  it("catalogo coerente: id unici, gare con data futura", () => {
+  it("catalogo coerente: id unici, gare con data futura e sito ufficiale", () => {
     expect(new Set(DREAMS.map((d) => d.id)).size).toBe(DREAMS.length);
+    for (const d of DREAMS.filter((x) => x.kind === "gara")) expect(d.site).toMatch(/^https:\/\//);
+    // Date ufficiali verificate il 2 dicembre 2026.
+    expect(getDream("milano-marathon")).toMatchObject({ date: "2027-04-04", confirmed: true });
+    expect(getDream("stramilano")).toMatchObject({ date: "2027-03-21", confirmed: true });
+    expect(getDream("milano21")).toMatchObject({ date: "2027-11-28", confirmed: true });
+    expect(getDream("deejay-ten")?.confirmed).toBe(false);
+    expect(raceWhen(getDream("deejay-ten")!)).toBe("ottobre 2027 · data da confermare");
+    expect(raceCountdown(getDream("deejay-ten")!, NOW)).toBeUndefined();
+    expect(raceWhen(getDream("milano-marathon")!)).toBe("4 aprile 2027");
+    expect(raceCountdown(getDream("milano-marathon")!, NOW)).toBe("tra 18 settimane");
     for (const d of DREAMS.filter((x) => x.kind === "gara")) expect(d.date! > "2026-12-01").toBe(true);
     expect(upcomingRaces(NOW).map((d) => d.id)).toEqual(["stramilano", "milano-marathon", "deejay-ten", "milano21"]);
   });
