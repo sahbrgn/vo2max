@@ -137,3 +137,22 @@ alter table runners add column if not exists dream_id text;
 alter table runs add column if not exists for_race text;
 create index if not exists runners_dream_idx on runners (dream_id);
 create index if not exists runs_for_race_idx on runs (for_race);
+
+-- Sicurezza e fiducia --------------------------------------------------
+
+alter table runners add column if not exists gender text check (gender in ('donna', 'uomo', 'altro'));
+alter table runs add column if not exists women_only boolean not null default false;
+alter table runs add column if not exists beginner boolean not null default false;
+alter table runs add column if not exists no_drop boolean not null default false;
+alter table runs add column if not exists meeting_detail text;
+alter table runs add column if not exists sweeper_id text references runners (id) on delete set null;
+
+-- Segnalazioni di utenti e uscite (le chiavi hanno il prefisso "runner:" o "run:").
+create table if not exists content_reports (
+  target      text not null,
+  reporter_id text not null references runners (id) on delete cascade,
+  reason      text not null,
+  at          timestamptz not null default now(),
+  primary key (target, reporter_id)
+);
+alter table content_reports enable row level security;

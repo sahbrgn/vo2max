@@ -41,6 +41,10 @@ export default function NewRunPage() {
   const [titleEdited, setTitleEdited] = useState(false);
   const [description, setDescription] = useState("");
   const [forRace, setForRace] = useState<string | null>(null);
+  const [meetingDetail, setMeetingDetail] = useState("");
+  const [beginner, setBeginner] = useState(false);
+  const [noDrop, setNoDrop] = useState(false);
+  const [womenOnly, setWomenOnly] = useState(false);
 
   // Preparazione per: la gara da cui arrivo (?gara=…) o il mio sogno.
   useEffect(() => {
@@ -135,6 +139,10 @@ export default function NewRunPage() {
         maxParticipants,
         description,
         forRace: forRace || undefined,
+        meetingDetail,
+        beginner,
+        noDrop: noDrop || beginner,
+        womenOnly: womenOnly && me!.gender === "donna",
       });
       router.push(`/uscite/${run.id}`);
     } catch (e) {
@@ -248,6 +256,20 @@ export default function NewRunPage() {
               </div>
             </div>
           ))}
+          {meetingPoint && (
+            <label className="field">
+              <span>Punto esatto (facoltativo)</span>
+              <input
+                value={meetingDetail}
+                onChange={(e) => setMeetingDetail(e.target.value)}
+                placeholder="Es. davanti alla fontana, ingresso via Manin"
+                maxLength={140}
+              />
+              <small>
+                <Icon name="lock" size={13} /> Lo vede solo chi si iscrive.
+              </small>
+            </label>
+          )}
         </div>
       )}
 
@@ -332,6 +354,41 @@ export default function NewRunPage() {
               maxLength={80}
             />
           </label>
+          <div className="field">
+            <span>Sicurezza e fiducia (facoltativo)</span>
+            <div className="options">
+              {[
+                {
+                  on: beginner,
+                  set: () => setBeginner(!beginner),
+                  ico: "sprout" as IconName,
+                  t: "Per principianti",
+                  s: "Adatta a chi ha appena iniziato",
+                },
+                {
+                  on: noDrop || beginner,
+                  set: () => !beginner && setNoDrop(!noDrop),
+                  ico: "hands" as IconName,
+                  t: "Nessuno resta indietro",
+                  s: beginner ? "Sempre attivo per i principianti" : "Si aspetta tutti, con un chiudifila",
+                },
+                ...(me.gender === "donna"
+                  ? [{ on: womenOnly, set: () => setWomenOnly(!womenOnly), ico: "shield" as IconName, t: "Solo donne", s: "Possono iscriversi solo le donne" }]
+                  : []),
+              ].map((o) => (
+                <button key={o.t} className={`option ${o.on ? "on" : ""}`} onClick={o.set} aria-pressed={o.on}>
+                  <span className="option-ico">
+                    <Icon name={o.ico} />
+                  </span>
+                  <span>
+                    <b>{o.t}</b>
+                    <small>{o.s}</small>
+                  </span>
+                  <span className="tick">{o.on && <Icon name="check" size={16} stroke={3} />}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="field">
             <span>Preparazione per (facoltativo)</span>
             <select value={forRace ?? ""} onChange={(e) => setForRace(e.target.value)}>

@@ -14,6 +14,7 @@ import { endTime } from "../../../lib/ui";
 import { Avatar } from "../../../components/Avatar";
 import { MessageMenu } from "../../../components/MessageMenu";
 import { getDream } from "../../../lib/dreams";
+import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 
 export default function RunPage() {
@@ -71,6 +72,10 @@ export default function RunPage() {
   }
 
   const join = (action: "join" | "leave") => act(() => call<Run>(`/api/runs/${run.id}/join`, { action }));
+  const sweep = (take: boolean) => act(() => call<Run>(`/api/runs/${run.id}/sweeper`, { take }));
+  const sweeper = run.sweeperId ? runners.get(run.sweeperId) : undefined;
+  const tags = safetyTags(run);
+  const locked = womenOnlyLocked(run, me);
 
   const cancel = () => {
     if (!confirm("Vuoi annullare l'uscita? I partecipanti non la vedranno più.")) return;
@@ -111,9 +116,12 @@ export default function RunPage() {
         <button className="icon-btn" onClick={() => (history.length > 1 ? router.back() : router.push("/"))} aria-label="Indietro">
           <Icon name="back" />
         </button>
-        <button className="icon-btn" onClick={share} aria-label="Condividi">
-          <Icon name="share" size={20} />
-        </button>
+        <div className="topbar-actions">
+          {me && !isOrganizer && <MessageMenu runId={run.id} author={runners.get(run.organizerId)} />}
+          <button className="icon-btn" onClick={share} aria-label="Condividi">
+            <Icon name="share" size={20} />
+          </button>
+        </div>
       </div>
       {shared && (
         <p className="note small" role="status" style={{ marginTop: 10 }}>
@@ -133,6 +141,15 @@ export default function RunPage() {
             <Icon name="medal" size={16} /> Preparazione per {getDream(run.forRace)!.name}
             {me?.dreamId === run.forRace && " · il tuo sogno"}
           </Link>
+        )}
+        {tags.length > 0 && (
+          <div className="safety-tags">
+            {tags.map((t) => (
+              <span key={t} className="safety-tag">
+                <Icon name={SAFETY_ICON[t]} size={14} /> {SAFETY_LABEL[t]}
+              </span>
+            ))}
+          </div>
         )}
       </header>
 
@@ -174,6 +191,28 @@ export default function RunPage() {
               )}
             </div>
           </div>
+          {run.meetingDetail && (
+            <div className="info-row">
+              <span className="option-ico">
+                <Icon name="check" size={20} />
+              </span>
+              <div>
+                <b>Punto esatto</b>
+                <small style={{ whiteSpace: "pre-line" }}>{run.meetingDetail}</small>
+              </div>
+            </div>
+          )}
+          {run.hasMeetingDetail && (
+            <div className="info-row locked">
+              <span className="option-ico">
+                <Icon name="lock" size={20} />
+              </span>
+              <div>
+                <b>Punto esatto</b>
+                <small>Lo vedi dopo l&apos;iscrizione</small>
+              </div>
+            </div>
+          )}
           <div className="info-row">
             <span className="option-ico">
               <Icon name="route" size={20} />
@@ -208,6 +247,47 @@ export default function RunPage() {
                 : `Il gruppo va a un ritmo diverso dal tuo (circa ${formatPace(targetPace(me, run.type))}/km): valuta bene prima di iscriverti.`}
           </span>
         </p>
+      )}
+
+      {run.womenOnly && (
+        <p className="note" style={{ marginTop: 12 }}>
+          <Icon name="shield" size={20} />
+          <span>
+            {locked
+              ? "Uscita riservata alle donne."
+              : "Uscita riservata alle donne. Possono iscriversi solo le runner che nel profilo hanno indicato \"donna\"."}
+          </span>
+        </p>
+      )}
+
+      {run.noDrop && (
+        <section className="card promise" style={{ marginTop: 12 }}>
+          <h2>
+            <Icon name="hands" size={20} /> Nessuno resta indietro
+          </h2>
+          <p className="flush muted">
+            {run.beginner ? "Pensata per chi ha appena iniziato. " : ""}Il gruppo va al ritmo del più lento, si aspetta a ogni incrocio e
+            un chiudifila corre sempre in fondo.
+          </p>
+          <div className="sweeper-row">
+            {sweeper ? (
+              <>
+                <Avatar runner={sweeper} size={34} />
+                <span className="sweeper-text">
+                  <b>{sweeper.id === me?.id ? "Tu" : sweeper.name}</b>
+                  <small>fa da chiudifila</small>
+                </span>
+              </>
+            ) : (
+              <span className="sweeper-text muted small">Serve un chiudifila: chi si offre?</span>
+            )}
+            {(joined || isOrganizer) && !past && (!sweeper || sweeper.id === me?.id) && (
+              <button className="btn btn-sm" onClick={() => sweep(!sweeper)} disabled={busy}>
+                {sweeper ? "Lascio" : "Lo faccio io"}
+              </button>
+            )}
+          </div>
+        </section>
       )}
 
       {run.description && (
@@ -253,6 +333,7 @@ export default function RunPage() {
                     <b>
                       {p.name}
                       {pid === run.organizerId && <span className="muted small"> · organizza</span>}
+                      {pid === run.sweeperId && <span className="muted small"> · chiudifila</span>}
                       {pid === me?.id && <span className="muted small"> · tu</span>}
                     </b>
                     <small>
@@ -260,6 +341,7 @@ export default function RunPage() {
                       {p.goalRace && ` · ${p.goalRace}`}
                     </small>
                   </div>
+                  {me && pid !== me.id && <MessageMenu author={p} />}
                 </li>
               );
             })}
@@ -346,6 +428,13 @@ export default function RunPage() {
               <Icon name="check" size={14} stroke={3} /> Ci sei: ti aspettano alle {formatTime(run.startsAt)}
             </p>
           </>
+        ) : locked ? (
+          <>
+            <button className="btn btn-lg btn-block" disabled>
+              Riservata alle donne
+            </button>
+            {!me.gender && <p className="hint">Puoi indicarlo nel profilo, resta privato</p>}
+          </>
         ) : isFull(run) ? (
           <button className="btn btn-lg btn-block" disabled>
             Al completo
@@ -355,7 +444,7 @@ export default function RunPage() {
             <button className="btn btn-primary btn-lg btn-block" onClick={() => join("join")} disabled={busy}>
               {busy ? "Un attimo…" : "Partecipo"}
             </button>
-            <p className="hint">Potrai annullare quando vuoi</p>
+            <p className="hint">{run.hasMeetingDetail ? "Dopo l'iscrizione vedi il punto esatto" : "Potrai annullare quando vuoi"}</p>
           </>
         )}
       </div>

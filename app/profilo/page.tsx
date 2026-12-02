@@ -8,11 +8,12 @@ import { LoginForm } from "../../components/LoginForm";
 import { PaceInput } from "../../components/PaceInput";
 import { PhotoBox } from "../../components/PhotoBox";
 import { Avatar } from "../../components/Avatar";
+import { Icon } from "../../components/Icon";
 import { ZoneSelect } from "../../components/ZoneSelect";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
-import type { Runner } from "../../lib/types";
+import type { Gender, Runner } from "../../lib/types";
 
 // Con il selettore si entra come un runner di esempio: online va abilitato esplicitamente.
 const SHOW_DEMO_PROFILES =
@@ -74,6 +75,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
   const [goalRace, setGoalRace] = useState("");
   const [dream, setDream] = useState("");
   const [bio, setBio] = useState("");
+  const [gender, setGender] = useState<Gender | "">("");
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,6 +89,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
     setGoalRace(me.dreamId ? "" : (me.goalRace ?? ""));
     setDream(me.dreamId ?? (me.goalRace ? "altro" : ""));
     setBio(me.bio ?? "");
+    setGender(me.gender ?? "");
   }, [me]);
 
   async function submit(e: React.FormEvent) {
@@ -101,7 +104,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
     try {
       const isNew = !me;
       const dreamId = dream && dream !== "altro" ? dream : undefined;
-      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, dreamId, goalRace: dream === "altro" ? goalRace : "", bio });
+      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, dreamId, goalRace: dream === "altro" ? goalRace : "", bio, gender: gender || undefined });
       if (isNew) router.push(next);
       else setSaved(true);
     } catch (e) {
@@ -155,6 +158,27 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
         <span>Due righe su di te (facoltativo)</span>
         <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={2} maxLength={200} />
       </label>
+
+      <div className="field">
+        <span>Genere (facoltativo)</span>
+        <div className="chips wrap">
+          {(
+            [
+              ["", "Preferisco non dirlo"],
+              ["donna", "Donna"],
+              ["uomo", "Uomo"],
+              ["altro", "Altro"],
+            ] as const
+          ).map(([v, l]) => (
+            <button type="button" key={v} className={`chip ${gender === v ? "on" : ""}`} onClick={() => setGender(v)} aria-pressed={gender === v}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <small>
+          <Icon name="lock" size={13} /> Non lo vede nessuno. Serve solo per le uscite solo donne.
+        </small>
+      </div>
 
       {err && <p className="error-text">{err}</p>}
       {saved && <p className="ok-text">Profilo aggiornato.</p>}

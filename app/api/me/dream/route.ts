@@ -17,6 +17,7 @@ export async function POST(req: Request) {
     marathonPace: r.marathonPace,
     neighborhood: r.neighborhood,
     bio: r.bio,
+    gender: r.gender,
     dreamId: dream?.id,
     goalRace: dream?.name,
   });

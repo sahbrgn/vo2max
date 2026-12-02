@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { isFull } from "../lib/match";
+import { womenOnlyLocked } from "../lib/safety";
 import type { Run } from "../lib/types";
 import { useApp } from "./AppState";
 import { Icon } from "./Icon";
@@ -31,6 +32,7 @@ export function JoinButton({ run, size = "md" }: { run: Run; size?: "md" | "lg" 
         <Icon name="check" size={20} stroke={2.6} /> Ci sei
       </Link>
     );
+  if (womenOnlyLocked(run, me)) return <button className={cls} disabled>Solo donne</button>;
   if (isFull(run)) return <button className={cls} disabled>Al completo</button>;
 
   async function join() {

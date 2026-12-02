@@ -27,6 +27,7 @@ function toRunner(r: Row): Runner {
     marathonPace: Number(r.marathonPace),
     neighborhood: String(r.neighborhood),
     dreamId: opt(r.dreamId),
+    gender: (opt(r.gender) as Runner["gender"]) ?? undefined,
     goalRace: opt(r.goalRace),
     bio: opt(r.bio),
     avatarVersion: r.avatarUpdatedAt ? String(new Date(iso(r.avatarUpdatedAt)).getTime()) : undefined,
@@ -35,7 +36,7 @@ function toRunner(r: Row): Runner {
 }
 
 /** Colonne del profilo, senza la foto (che può essere pesante). */
-const RUNNER_COLS = "id, name, easy_pace, marathon_pace, neighborhood, dream_id, goal_race, bio, avatar_updated_at, created_at";
+const RUNNER_COLS = "id, name, easy_pace, marathon_pace, neighborhood, dream_id, goal_race, bio, gender, avatar_updated_at, created_at";
 
 const toGroupMessage = (m: Row): GroupMessage => ({
   id: String(m.id),
@@ -59,6 +60,11 @@ function toRun(r: Row, participants: string[], messages: Message[]): Run {
     organizerId: String(r.organizerId),
     description: opt(r.description),
     forRace: opt(r.forRace),
+    womenOnly: r.womenOnly ? true : undefined,
+    beginner: r.beginner ? true : undefined,
+    noDrop: r.noDrop ? true : undefined,
+    sweeperId: opt(r.sweeperId),
+    meetingDetail: opt(r.meetingDetail),
     createdAt: iso(r.createdAt),
     participants,
     messages,
@@ -158,8 +164,9 @@ export class PostgresStore implements Store {
 
   async createRun(organizerId: string, input: RunInput): Promise<StoreResult<Run>> {
     return this.sql.begin(async (tx) => {
-      const [organizer] = await tx`select id from runners where id = ${organizerId}`;
+      const [organizer] = await tx`select id, gender from runners where id = ${organizerId}`;
       if (!organizer) return ERR.noProfile();
+      if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
       const id = newId("r");
       await tx`insert into runs ${tx({ id, ...input, organizerId })}`;
       await tx`insert into run_participants (run_id, runner_id) values (${id}, ${organizerId})`;
@@ -180,13 +187,14 @@ export class PostgresStore implements Store {
       // Blocca la riga: due iscrizioni simultanee non possono superare i posti.
       const [run] = await tx`select * from runs where id = ${runId} for update`;
       if (!run) return ERR.runNotFound();
-      const [runner] = await tx`select id from runners where id = ${runnerId}`;
+      const [runner] = await tx`select id, gender from runners where id = ${runnerId}`;
       if (!runner) return ERR.noProfile();
       if (new Date(iso(run.startsAt)) < new Date()) return ERR.started();
 
       if (action === "leave") {
         if (run.organizerId === runnerId) return ERR.organizerLeave();
         await tx`delete from run_participants where run_id = ${runId} and runner_id = ${runnerId}`;
+        await tx`update runs set sweeper_id = null where id = ${runId} and sweeper_id = ${runnerId}`;
         return ok(await this.loadRun(tx, runId));
       }
 
@@ -194,6 +202,10 @@ export class PostgresStore implements Store {
         select count(*)::int as count, bool_or(runner_id = ${runnerId}) as mine
         from run_participants where run_id = ${runId}`;
       if (mine) return ok(await this.loadRun(tx, runId));
+      if (run.womenOnly && runner.gender !== "donna") return ERR.womenOnly();
+      const [blockedBy] = await tx`
+        select 1 from blocks where blocker_id = ${run.organizerId} and blocked_id = ${runnerId}`;
+      if (blockedBy) return ERR.blockedByOrganizer();
       if (count >= Number(run.maxParticipants)) return ERR.full();
       await tx`insert into run_participants (run_id, runner_id) values (${runId}, ${runnerId})`;
       return ok(await this.loadRun(tx, runId));
@@ -222,9 +234,10 @@ export class PostgresStore implements Store {
           dreamId: r.dreamId,
           goalRace: r.goalRace,
           bio: r.bio,
+          gender: r.gender,
         };
         await tx`insert into runners ${tx(row)}
-          on conflict (id) do update set ${tx(row, "name", "easyPace", "marathonPace", "neighborhood", "dreamId", "goalRace", "bio")}`;
+          on conflict (id) do update set ${tx(row, "name", "easyPace", "marathonPace", "neighborhood", "dreamId", "goalRace", "bio", "gender")}`;
       }
       await tx`delete from runs where id like 'demo-%'`;
       for (const run of db.runs) {
@@ -331,6 +344,38 @@ export class PostgresStore implements Store {
     if (block) await this.sql`insert into blocks ${this.sql({ blockerId, blockedId })} on conflict do nothing`;
     else await this.sql`delete from blocks where blocker_id = ${blockerId} and blocked_id = ${blockedId}`;
     return ok(null);
+  }
+
+  async reportContent(kind: "runner" | "run", targetId: string, reporterId: string, reason: string): Promise<StoreResult<null>> {
+    if (kind === "runner") {
+      if (targetId === reporterId) return ERR.ownContent();
+      const [r] = await this.sql`select id from runners where id = ${targetId}`;
+      if (!r) return ERR.runnerNotFound();
+    } else {
+      const [run] = await this.sql`select organizer_id from runs where id = ${targetId}`;
+      if (!run) return ERR.runNotFound();
+      if (run.organizerId === reporterId) return ERR.ownContent();
+    }
+    await this.sql`
+      insert into content_reports ${this.sql({ target: `${kind}:${targetId}`, reporterId, reason })} on conflict do nothing`;
+    return ok(null);
+  }
+
+  async setSweeper(runId: string, runnerId: string, take: boolean): Promise<StoreResult<Run>> {
+    return this.sql.begin(async (tx) => {
+      const [run] = await tx`select * from runs where id = ${runId} for update`;
+      if (!run) return ERR.runNotFound();
+      if (!run.noDrop) return ERR.noSweeper();
+      const [member] = await tx`select 1 from run_participants where run_id = ${runId} and runner_id = ${runnerId}`;
+      if (!member) return ERR.notParticipant();
+      if (take) {
+        if (run.sweeperId && run.sweeperId !== runnerId) return ERR.sweeperTaken();
+        await tx`update runs set sweeper_id = ${runnerId} where id = ${runId}`;
+      } else {
+        await tx`update runs set sweeper_id = null where id = ${runId} and sweeper_id = ${runnerId}`;
+      }
+      return ok(await this.loadRun(tx, runId));
+    }) as Promise<StoreResult<Run>>;
   }
 
   async getModeration(runnerId: string) {

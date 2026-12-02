@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRunner } from "../../../../../lib/auth";
-import { respond } from "../../../../../lib/respond";
+import { respondRun } from "../../../../../lib/respond";
 import { getStore } from "../../../../../lib/store";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,5 +10,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = (await req.json().catch(() => ({}))) as { text?: string };
   const text = typeof body.text === "string" ? body.text.trim().slice(0, 500) : "";
   if (!text) return NextResponse.json({ error: "Messaggio vuoto." }, { status: 400 });
-  return respond(await getStore().addMessage(id, who.runner.id, text));
+  return respondRun(await getStore().addMessage(id, who.runner.id, text), who.runner.id);
 }

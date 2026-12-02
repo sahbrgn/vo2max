@@ -87,6 +87,7 @@ export function countAdvanced(f: RunFilters): number {
     (f.weekdays?.length ? 1 : 0) +
     (f.timeOfDay ? 1 : 0) +
     (f.area ? 1 : 0) +
+    (f.safety?.length ? 1 : 0) +
     (f.maxDistanceFromHome != null ? 1 : 0) +
     (f.includeFull ? 1 : 0)
   );

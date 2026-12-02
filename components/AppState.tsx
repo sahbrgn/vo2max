@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { visibleRuns } from "../lib/safety";
 import type { Db, Run, Runner } from "../lib/types";
 
 interface Me {
@@ -77,16 +78,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppState>(() => {
     const runners = new Map((db?.runners ?? []).map((r) => [r.id, r]));
     const who = me ?? NOBODY;
+    const blocked = new Set(who.blocked ?? []);
     return {
       loading: (db === null || me === null) && error === null,
       error,
-      runs: db?.runs ?? [],
+      // Le uscite organizzate da chi ho bloccato non le vedo.
+      runs: visibleRuns(db?.runs ?? [], blocked),
       runners,
       me: who.runner,
       loggedIn: who.loggedIn,
       email: who.email,
       demo: who.demo,
-      blocked: new Set(who.blocked ?? []),
+      blocked,
       reported: new Set(who.reported ?? []),
       refresh,
       call,

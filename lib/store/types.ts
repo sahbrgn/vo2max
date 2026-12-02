@@ -20,6 +20,12 @@ export const ERR = {
   ownMessage: () => fail("Non puoi segnalare un tuo messaggio.", 400),
   selfBlock: () => fail("Non puoi bloccare te stesso.", 400),
   runnerNotFound: () => fail("Utente non trovato.", 404),
+  womenOnly: () => fail("Questa uscita è riservata alle donne.", 403),
+  womenOnlyCreate: () => fail("Le uscite solo donne possono crearle solo le runner che nel profilo hanno indicato \"donna\".", 403),
+  blockedByOrganizer: () => fail("Non puoi partecipare a questa uscita.", 403),
+  noSweeper: () => fail("Questa uscita non ha un chiudifila.", 400),
+  sweeperTaken: () => fail("C'è già un chiudifila.", 409),
+  ownContent: () => fail("Non puoi segnalare te stesso.", 400),
 };
 
 /** Un messaggio segnalato da almeno questo numero di persone viene nascosto a tutti. */
@@ -78,6 +84,10 @@ export interface Store {
   /** Segnala un messaggio di un'uscita o di un gruppo (una volta per persona). */
   reportMessage(messageId: string, reporterId: string, reason: string): Promise<StoreResult<null>>;
   setBlock(blockerId: string, blockedId: string, block: boolean): Promise<StoreResult<null>>;
+  /** Segnala un utente o un'uscita (una volta per persona). */
+  reportContent(kind: "runner" | "run", targetId: string, reporterId: string, reason: string): Promise<StoreResult<null>>;
+  /** Fare (o smettere di fare) da chiudifila in un'uscita "Nessuno resta indietro". */
+  setSweeper(runId: string, runnerId: string, take: boolean): Promise<StoreResult<Run>>;
   /** Utenti bloccati e messaggi segnalati da questo runner, da nascondere solo a lui. */
   getModeration(runnerId: string): Promise<{ blocked: string[]; reported: string[] }>;
   setAvatar(runnerId: string, dataUrl: string | null): Promise<void>;
@@ -100,6 +110,7 @@ export function runnerFields(input: RunnerInput): RunnerInput {
     neighborhood: input.neighborhood,
     dreamId: input.dreamId,
     goalRace: input.goalRace,
+    gender: input.gender,
     bio: input.bio,
   };
 }

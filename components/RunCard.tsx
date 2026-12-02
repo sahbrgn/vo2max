@@ -11,6 +11,7 @@ import { FitBadge } from "./FitBadge";
 import { Icon } from "./Icon";
 import { JoinButton } from "./JoinButton";
 import { getDream } from "../lib/dreams";
+import { SAFETY_ICON, SAFETY_LABEL, safetyTags } from "../lib/safety";
 
 /** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
 export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
@@ -45,6 +46,15 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
           <Icon name="medal" size={14} /> Verso {getDream(run.forRace)!.short}
           {me && me.dreamId === run.forRace && " · il tuo sogno"}
         </p>
+      )}
+      {safetyTags(run).length > 0 && (
+        <div className="safety-tags">
+          {safetyTags(run).map((t) => (
+            <span key={t} className="safety-tag">
+              <Icon name={SAFETY_ICON[t]} size={13} /> {SAFETY_LABEL[t]}
+            </span>
+          ))}
+        </div>
       )}
       <p className="place">
         <Icon name="pin" size={16} />

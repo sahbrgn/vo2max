@@ -1,5 +1,5 @@
 import { requireRunner } from "../../../../../lib/auth";
-import { respond } from "../../../../../lib/respond";
+import { respondRun } from "../../../../../lib/respond";
 import { getStore } from "../../../../../lib/store";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -8,5 +8,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if ("response" in who) return who.response;
   const body = (await req.json().catch(() => ({}))) as { action?: string };
   const action = body.action === "leave" ? "leave" : "join";
-  return respond(await getStore().setParticipation(id, who.runner.id, action));
+  return respondRun(await getStore().setParticipation(id, who.runner.id, action), who.runner.id);
 }

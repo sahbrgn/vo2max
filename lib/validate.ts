@@ -1,6 +1,8 @@
 import { getDream } from "./dreams";
 import { getMeetingPoint, getNeighborhood } from "./milano";
-import type { Run, Runner, RunType } from "./types";
+import type { Gender, Run, Runner, RunType } from "./types";
+
+const GENDERS: Gender[] = ["donna", "uomo", "altro"];
 
 const RUN_TYPES: RunType[] = ["easy", "lungo", "medio", "ripetute"];
 
@@ -9,7 +11,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const isPace = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 150 && v <= 720;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-export type RunnerInput = Pick<Runner, "name" | "easyPace" | "marathonPace" | "neighborhood" | "dreamId" | "goalRace" | "bio">;
+export type RunnerInput = Pick<Runner, "name" | "easyPace" | "marathonPace" | "neighborhood" | "dreamId" | "goalRace" | "bio" | "gender">;
 
 export function validateRunner(body: Record<string, unknown>): Result<RunnerInput> {
   const name = str(body.name, 40);
@@ -34,6 +36,7 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
       // Dal catalogo il nome è quello ufficiale; altrimenti il testo scritto a mano.
       goalRace: dream ? dream.name : str(body.goalRace, 60) || undefined,
       bio: str(body.bio, 200) || undefined,
+      gender: GENDERS.includes(body.gender as Gender) ? (body.gender as Gender) : undefined,
     },
   };
 }
@@ -50,6 +53,10 @@ export type RunInput = Pick<
   | "maxParticipants"
   | "description"
   | "forRace"
+  | "womenOnly"
+  | "beginner"
+  | "noDrop"
+  | "meetingDetail"
 >;
 
 export function validateRun(body: Record<string, unknown>, now = new Date()): Result<RunInput> {
@@ -84,6 +91,11 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
       maxParticipants,
       description: str(body.description, 600) || undefined,
       forRace,
+      womenOnly: body.womenOnly === true,
+      beginner: body.beginner === true,
+      // Le uscite per principianti hanno sempre il badge "Nessuno resta indietro".
+      noDrop: body.noDrop === true || body.beginner === true,
+      meetingDetail: str(body.meetingDetail, 140) || undefined,
     },
   };
 }

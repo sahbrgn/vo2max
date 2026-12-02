@@ -247,6 +247,26 @@ export function buildSeed(now = new Date()): Db {
     if (match) run.forRace = match[1];
   }
 
+  // Sicurezza e fiducia: genere (privato), punto esatto, badge e chiudifila.
+  const WOMEN = new Set(["u-giulia", "u-sara", "u-chiara", "u-elena", "u-anna"]);
+  for (const r of runners) r.gender = WOMEN.has(r.id) ? "donna" : "uomo";
+  const SAFETY: [string, Partial<Run>][] = [
+    [
+      "Naviglio Grande",
+      { noDrop: true, sweeperId: "u-fede", meetingDetail: "Darsena, lato piazza XXIV Maggio, sotto la scritta della Darsena." },
+    ],
+    [
+      "Parco Nord",
+      { beginner: true, noDrop: true, sweeperId: "u-sara", meetingDetail: "Ingresso di via Clerici, vicino al bar del parco." },
+    ],
+    ["Parco Sempione", { womenOnly: true, meetingDetail: "Sotto l'Arco della Pace, lato piazza Sempione." }],
+    ["Martesana 22", { meetingDetail: "Inizio ciclabile Martesana, angolo via Melchiorre Gioia." }],
+  ];
+  for (const run of runs) {
+    const match = SAFETY.find(([t]) => run.title.includes(t));
+    if (match) Object.assign(run, match[1]);
+  }
+
   // Qualche messaggio nei gruppi di zona.
   const g = (id: string, zoneId: string, authorId: string, hoursAgo: number, text: string) => ({
     id: `demo-g${id}`,

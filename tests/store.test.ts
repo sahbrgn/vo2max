@@ -266,6 +266,80 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect((await store.getState()).runs.find((x) => x.id === plain.value.id)!.forRace).toBeUndefined();
     });
 
+    it("solo donne: crea e si iscrive solo chi ha indicato donna", async () => {
+      const lei = await store.saveRunner(undefined, { ...runner("Lei"), gender: "donna" });
+      const lui = await store.saveRunner(undefined, { ...runner("Lui"), gender: "uomo" });
+      const anon = await store.saveRunner(undefined, runner("Anonima"));
+      expect(await store.getRunner(lei.id)).toMatchObject({ gender: "donna" });
+      expect((await store.createRun(lui.id, runInput({ womenOnly: true }))).ok).toBe(false);
+      const created = await store.createRun(lei.id, runInput({ womenOnly: true, meetingDetail: "Sotto l'arco" }));
+      if (!created.ok) throw new Error(created.error);
+      expect(created.value).toMatchObject({ womenOnly: true, meetingDetail: "Sotto l'arco" });
+      const no = await store.setParticipation(created.value.id, lui.id, "join");
+      expect(no.ok ? 0 : no.status).toBe(403);
+      expect((await store.setParticipation(created.value.id, anon.id, "join")).ok).toBe(false);
+      const amica = await store.saveRunner(undefined, { ...runner("Amica"), gender: "donna" });
+      expect((await store.setParticipation(created.value.id, amica.id, "join")).ok).toBe(true);
+      // Le uscite normali non hanno i badge.
+      const plain = await store.createRun(lui.id, runInput());
+      if (!plain.ok) throw new Error(plain.error);
+      expect(plain.value.womenOnly).toBeUndefined();
+      expect(plain.value.noDrop).toBeUndefined();
+    });
+
+    it("chi è bloccato dall'organizzatore non può iscriversi", async () => {
+      const org = await store.saveRunner(undefined, runner("Organizza"));
+      const molesto = await store.saveRunner(undefined, runner("Molesto"));
+      const created = await store.createRun(org.id, runInput());
+      if (!created.ok) throw new Error(created.error);
+      await store.setBlock(org.id, molesto.id, true);
+      const res = await store.setParticipation(created.value.id, molesto.id, "join");
+      expect(res.ok ? 0 : res.status).toBe(403);
+      await store.setBlock(org.id, molesto.id, false);
+      expect((await store.setParticipation(created.value.id, molesto.id, "join")).ok).toBe(true);
+    });
+
+    it("nessuno resta indietro: un solo chiudifila, tra gli iscritti", async () => {
+      const org = await store.saveRunner(undefined, runner("Guida"));
+      const a = await store.saveRunner(undefined, runner("Chiudifila"));
+      const b = await store.saveRunner(undefined, runner("Altro"));
+      const normal = await store.createRun(org.id, runInput());
+      if (!normal.ok) throw new Error(normal.error);
+      expect((await store.setSweeper(normal.value.id, org.id, true)).ok).toBe(false);
+      const created = await store.createRun(org.id, runInput({ beginner: true, noDrop: true }));
+      if (!created.ok) throw new Error(created.error);
+      const id = created.value.id;
+      expect(created.value).toMatchObject({ beginner: true, noDrop: true });
+      expect((await store.setSweeper(id, a.id, true)).ok).toBe(false); // non iscritto
+      await store.setParticipation(id, a.id, "join");
+      await store.setParticipation(id, b.id, "join");
+      const took = await store.setSweeper(id, a.id, true);
+      expect(took.ok && took.value.sweeperId).toBe(a.id);
+      const taken = await store.setSweeper(id, b.id, true);
+      expect(taken.ok ? 0 : taken.status).toBe(409);
+      // Chi esce dall'uscita lascia anche il ruolo.
+      await store.setParticipation(id, a.id, "leave");
+      expect((await store.getState()).runs.find((r) => r.id === id)!.sweeperId).toBeUndefined();
+      const bTook = await store.setSweeper(id, b.id, true);
+      expect(bTook.ok && bTook.value.sweeperId).toBe(b.id);
+      const released = await store.setSweeper(id, b.id, false);
+      expect(released.ok && released.value.sweeperId).toBeUndefined();
+    });
+
+    it("segnalare utenti e uscite", async () => {
+      const me = await store.saveRunner(undefined, runner("Segnala"));
+      const other = await store.saveRunner(undefined, runner("Segnalato"));
+      const created = await store.createRun(other.id, runInput());
+      if (!created.ok) throw new Error(created.error);
+      expect((await store.reportContent("runner", other.id, me.id, "Altro")).ok).toBe(true);
+      expect((await store.reportContent("runner", other.id, me.id, "Altro")).ok).toBe(true); // una volta sola, senza errori
+      expect((await store.reportContent("run", created.value.id, me.id, "Spam o pubblicità")).ok).toBe(true);
+      expect((await store.reportContent("runner", me.id, me.id, "Altro")).ok).toBe(false);
+      expect((await store.reportContent("run", created.value.id, other.id, "Altro")).ok).toBe(false);
+      expect((await store.reportContent("runner", "nessuno", me.id, "Altro")).ok).toBe(false);
+      expect((await store.reportContent("run", "nessuna", me.id, "Altro")).ok).toBe(false);
+    });
+
     it("foto profilo", async () => {
       const r = await store.saveRunner(undefined, runner("Foto"));
       expect(await store.getAvatar(r.id)).toBeNull();
@@ -327,7 +401,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

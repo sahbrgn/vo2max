@@ -35,12 +35,17 @@ export default function PrivacyPage() {
           Milano o comune dell&apos;hinterland (non l&apos;indirizzo), gara obiettivo e presentazione facoltative. Sono visibili agli altri utenti.
         </li>
         <li>
+          <strong>Genere</strong> (facoltativo): serve solo a permetterti di creare uscite &quot;solo donne&quot; e di
+          iscriverti. Non è mai visibile agli altri utenti.
+        </li>
+        <li>
           <strong>Foto profilo</strong> (facoltativa): la carichi tu, ridotta a una piccola immagine; è visibile agli
           altri utenti accanto al tuo nome.
         </li>
         <li>
-          <strong>Attività nell&apos;app</strong>: uscite che organizzi, iscrizioni e messaggi nelle chat delle uscite,
-          visibili agli altri utenti.
+          <strong>Attività nell&apos;app</strong>: uscite che organizzi, iscrizioni, il ruolo di chiudifila e messaggi nelle chat
+          delle uscite, visibili agli altri utenti. Il punto di ritrovo esatto, se chi organizza lo indica, lo vedono
+          solo gli iscritti.
         </li>
         <li>
           <strong>Gruppi di zona</strong>: i gruppi di cui fai parte (entri in automatico in quello della zona del tuo
@@ -48,7 +53,8 @@ export default function PrivacyPage() {
           del gruppo. Il numero di membri di ogni gruppo è visibile a tutti.
         </li>
         <li>
-          <strong>Segnalazioni e blocchi</strong>: i messaggi che segnali (con il motivo) e gli utenti che blocchi. Chi
+          <strong>Segnalazioni e blocchi</strong>: i messaggi, gli utenti e le uscite che segnali (con il motivo) e gli
+          utenti che blocchi. Chi
           blocchi non riceve alcun avviso.
         </li>
         <li>
@@ -67,7 +73,9 @@ export default function PrivacyPage() {
 
       <h2>Moderazione e sicurezza</h2>
       <p>
-        Ogni messaggio può essere segnalato. Chi segnala non lo vede più; un messaggio segnalato da 3 persone diverse
+        Ogni messaggio, utente e uscita può essere segnalato; ogni utente può essere bloccato. Chi blocchi non può
+        iscriversi alle tue uscite, e tu non vedi più i suoi messaggi e le sue uscite. Un messaggio segnalato sparisce
+        subito per chi lo segnala; se lo segnalano 3 persone diverse
         viene nascosto a tutti. Le segnalazioni possono essere esaminate dal titolare per far rispettare un uso
         corretto della community, anche limitando l&apos;accesso di chi viola le regole. Per segnalare un problema
         urgente scrivi a <strong>{CONTACT}</strong>.

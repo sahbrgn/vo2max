@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { RunFilters } from "../lib/match";
+import { SAFETY_ICON, SAFETY_LABEL, type SafetyTag } from "../lib/safety";
 import { RUN_TYPE_LABEL, type RunType } from "../lib/types";
 import { Icon } from "./Icon";
 
@@ -120,6 +121,15 @@ export function FilterSheet({
             </div>
           </>
         )}
+
+        <h3>Sicurezza e fiducia</h3>
+        <div className="chips wrap">
+          {(["beginner", "noDrop", "womenOnly"] as SafetyTag[]).map((t) => (
+            <button key={t} className={`chip ${value.safety?.includes(t) ? "on" : ""}`} onClick={() => set({ safety: toggle(value.safety, t) })}>
+              <Icon name={SAFETY_ICON[t]} size={15} /> {SAFETY_LABEL[t]}
+            </button>
+          ))}
+        </div>
 
         <h3>Altro</h3>
         <label className="check">

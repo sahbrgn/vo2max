@@ -41,6 +41,13 @@ interface ReportRow {
   at: string;
 }
 
+interface ContentReportRow {
+  target: string;
+  reporterId: string;
+  reason: string;
+  at: string;
+}
+
 interface BlockRow {
   blockerId: string;
   blockedId: string;
@@ -56,11 +63,12 @@ interface FileDb {
   groupMessages: GroupMessage[];
   reports: ReportRow[];
   blocks: BlockRow[];
+  contentReports: ContentReportRow[];
   /** Foto profilo come data URL, per id del runner. */
   avatars: Record<string, string>;
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], avatars: {} };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {} };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -126,6 +134,7 @@ export class FileStore implements Store {
         if (!existing.goalRace) delete existing.goalRace;
         if (!existing.dreamId) delete existing.dreamId;
         if (!existing.bio) delete existing.bio;
+        if (!existing.gender) delete existing.gender;
         if (zoneChanged) joinGroup(db, input.neighborhood, existing.id);
         return existing;
       }
@@ -133,6 +142,7 @@ export class FileStore implements Store {
       if (!created.goalRace) delete created.goalRace;
       if (!created.dreamId) delete created.dreamId;
       if (!created.bio) delete created.bio;
+      if (!created.gender) delete created.gender;
       db.runners.push(created);
       joinGroup(db, created.neighborhood, created.id);
       const account = accountId ? db.accounts.find((a) => a.id === accountId) : undefined;
@@ -143,11 +153,12 @@ export class FileStore implements Store {
 
   async createRun(organizerId: string, input: Parameters<Store["createRun"]>[1]) {
     return this.update((db) => {
-      if (!db.runners.some((r) => r.id === organizerId)) return ERR.noProfile();
+      const organizer = db.runners.find((r) => r.id === organizerId);
+      if (!organizer) return ERR.noProfile();
+      if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
       const run: Run = {
         id: newId("r"),
-        ...input,
-        ...(input.forRace ? {} : { forRace: undefined }),
+        ...compact(input),
         organizerId,
         participants: [organizerId],
         messages: [],
@@ -172,14 +183,18 @@ export class FileStore implements Store {
     return this.update((db) => {
       const run = db.runs.find((r) => r.id === runId);
       if (!run) return ERR.runNotFound();
-      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      const runner = db.runners.find((r) => r.id === runnerId);
+      if (!runner) return ERR.noProfile();
       if (new Date(run.startsAt) < new Date()) return ERR.started();
       if (action === "leave") {
         if (run.organizerId === runnerId) return ERR.organizerLeave();
         run.participants = run.participants.filter((p) => p !== runnerId);
+        if (run.sweeperId === runnerId) delete run.sweeperId;
         return ok(run);
       }
       if (run.participants.includes(runnerId)) return ok(run);
+      if (run.womenOnly && runner.gender !== "donna") return ERR.womenOnly();
+      if (db.blocks.some((b) => b.blockerId === run.organizerId && b.blockedId === runnerId)) return ERR.blockedByOrganizer();
       if (run.participants.length >= run.maxParticipants) return ERR.full();
       run.participants.push(runnerId);
       return ok(run);
@@ -279,6 +294,40 @@ export class FileStore implements Store {
       db.blocks = db.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
       if (block) db.blocks.push({ blockerId, blockedId });
       return ok(null);
+    });
+  }
+
+  async reportContent(kind: "runner" | "run", targetId: string, reporterId: string, reason: string) {
+    return this.update((db) => {
+      if (kind === "runner") {
+        if (targetId === reporterId) return ERR.ownContent();
+        if (!db.runners.some((r) => r.id === targetId)) return ERR.runnerNotFound();
+      } else {
+        const run = db.runs.find((r) => r.id === targetId);
+        if (!run) return ERR.runNotFound();
+        if (run.organizerId === reporterId) return ERR.ownContent();
+      }
+      const target = `${kind}:${targetId}`;
+      if (!db.contentReports.some((r) => r.target === target && r.reporterId === reporterId)) {
+        db.contentReports.push({ target, reporterId, reason, at: new Date().toISOString() });
+      }
+      return ok(null);
+    });
+  }
+
+  async setSweeper(runId: string, runnerId: string, take: boolean) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (!run.noDrop) return ERR.noSweeper();
+      if (!run.participants.includes(runnerId)) return ERR.notParticipant();
+      if (take) {
+        if (run.sweeperId && run.sweeperId !== runnerId) return ERR.sweeperTaken();
+        run.sweeperId = runnerId;
+      } else if (run.sweeperId === runnerId) {
+        delete run.sweeperId;
+      }
+      return ok(run);
     });
   }
 
@@ -390,6 +439,8 @@ export class FileStore implements Store {
         db.groupMembers = db.groupMembers.filter((m) => m.runnerId !== rid);
         db.groupMessages = db.groupMessages.filter((m) => m.authorId !== rid);
         db.reports = db.reports.filter((r) => r.reporterId !== rid);
+        db.contentReports = db.contentReports.filter((r) => r.reporterId !== rid);
+        for (const r of db.runs) if (r.sweeperId === rid) delete r.sweeperId;
         db.blocks = db.blocks.filter((b) => b.blockerId !== rid && b.blockedId !== rid);
         delete db.avatars[rid];
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
@@ -420,4 +471,9 @@ function applySeed(db: FileDb, seed: Db) {
   for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
   db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];
   for (const m of seed.groupMessages ?? []) joinGroup(db, m.zoneId, m.authorId);
+}
+
+/** Toglie i campi vuoti o falsi, per non salvare null/false inutili nel file. */
+function compact<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== false && v !== "")) as T;
 }

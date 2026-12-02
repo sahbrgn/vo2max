@@ -1,6 +1,7 @@
 import { distanceKm } from "./geo";
 import { getMeetingPoint, getNeighborhood } from "./milano";
 import { romeParts } from "./time";
+import type { SafetyTag } from "./safety";
 import type { Run, Runner, RunType } from "./types";
 
 export type Fit = "perfetto" | "adatto" | "fuori";
@@ -57,6 +58,8 @@ export interface RunFilters {
   /** Dove si trova il ritrovo: dentro Milano o in un comune vicino. */
   area?: "milano" | "hinterland";
   onlyCompatible?: boolean;
+  /** Solo uscite con questi badge di sicurezza (tutti). */
+  safety?: SafetyTag[];
   /** Includere le uscite piene. */
   includeFull?: boolean;
   now?: Date;
@@ -82,6 +85,7 @@ export function filterRuns(runs: Run[], filters: RunFilters, me?: Runner | null)
       if (filters.types?.length && !filters.types.includes(run.type)) return false;
       if (filters.weekdays?.length && !filters.weekdays.includes(romeParts(start).weekday)) return false;
       if (filters.timeOfDay && timeOfDay(start) !== filters.timeOfDay) return false;
+      if (filters.safety?.length && !filters.safety.every((t) => run[t])) return false;
       if (filters.area) {
         const inMilano = getMeetingPoint(run.meetingPoint)?.city === "Milano";
         if ((filters.area === "milano") !== inMilano) return false;

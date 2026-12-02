@@ -1,4 +1,5 @@
 export type RunType = "easy" | "lungo" | "medio" | "ripetute";
+export type Gender = "donna" | "uomo" | "altro";
 
 export interface LatLng {
   lat: number;
@@ -19,6 +20,8 @@ export interface Runner {
   /** Il mio sogno come testo: il nome dal catalogo o quello scritto a mano. */
   goalRace?: string;
   bio?: string;
+  /** Facoltativo, serve solo per le uscite "solo donne": non viene mai mostrato agli altri. */
+  gender?: Gender;
   /** Presente se il runner ha una foto profilo: cambia a ogni nuova foto (per la cache). */
   avatarVersion?: string;
   createdAt: string;
@@ -50,6 +53,18 @@ export interface Run {
   description?: string;
   /** Uscita di preparazione per questo sogno del catalogo. */
   forRace?: string;
+  /** Solo donne: possono iscriversi solo le runner che nel profilo hanno indicato "donna". */
+  womenOnly?: boolean;
+  /** Adatta a chi ha appena iniziato. */
+  beginner?: boolean;
+  /** Badge "Nessuno resta indietro": il gruppo aspetta tutti, con un chiudifila. */
+  noDrop?: boolean;
+  /** Chi fa da chiudifila (uno dei partecipanti). */
+  sweeperId?: string;
+  /** Punto di ritrovo esatto: lo ricevono solo gli iscritti. */
+  meetingDetail?: string;
+  /** Vero quando c'è un punto esatto ma chi guarda non è iscritto. */
+  hasMeetingDetail?: boolean;
   messages: Message[];
   createdAt: string;
 }
