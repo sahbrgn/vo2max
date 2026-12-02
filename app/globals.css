@@ -2333,3 +2333,8 @@ details.more summary::-webkit-details-marker {
 @media (prefers-reduced-motion: reduce) {
   .welcome-line { animation: none; }
 }
+.welcome-ar {
+  font-size: 1.25em;
+  font-weight: 700;
+  font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
+}

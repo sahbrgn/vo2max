@@ -12,7 +12,7 @@ const SESSION_KEY = "nafas.welcome";
 
 /** Frasi a tema community e Nafas. {n} = uscite in programma. */
 const LINES = [
-  "Nafas vuol dire respiro. Prendine uno e partiamo.",
+  "Nafas significa respiro. Respira, il resto viene correndo!",
   "Qui nessuno resta indietro: si aspetta chi arriva dopo.",
   "Non conta il passo. Conta esserci.",
   "Il tuo sogno è più vicino se lo corri con qualcuno.",
@@ -20,6 +20,14 @@ const LINES = [
   "Un'uscita da sola è allenamento. Insieme è Nafas.",
   "Concediti ancora una volta la possibilità di stupirti.",
 ];
+interface Line {
+  text: string;
+  /** Parola in arabo dopo il testo. */
+  arabic?: string;
+  /** Secondi di pausa in più prima della riga. */
+  pause?: number;
+}
+
 const COUNT_LINE = "Ci sono {n} uscite in programma. Ne scegliamo una?";
 
 /**
@@ -75,11 +83,21 @@ export function Welcome() {
 
   const name = me?.name.split(" ")[0];
   const hello = name ? `Hey ${name}!` : "Hey!";
-  // Le righe compaiono una alla volta, con una pausa tra l'una e l'altra.
-  let lines: string[];
-  if (first) lines = ["Benvenuto su Nafas!", "Grazie per essere qui!"];
-  else if (pick === LINES.length) lines = ["Che bello rivederti.", !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[0]];
-  else lines = ["Che bello rivederti.", LINES[pick]];
+  // Le righe compaiono una alla volta; `pause` aggiunge una pausa prima della riga.
+  let lines: Line[];
+  if (first)
+    lines = [
+      { text: "Benvenuto su Nafas!" },
+      { text: "Grazie per essere qui!" },
+      { text: "Nafas significa respiro.", arabic: "نَفَس", pause: 0.6 },
+      { text: "Quindi respira, il resto viene correndo!", pause: 1.4 },
+      { text: "Concediti ancora una volta la possibilità di stupirti e meravigliarti di te stesso.", pause: 0.6 },
+    ];
+  else if (pick === LINES.length)
+    lines = [{ text: "Che bello rivederti." }, { text: !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[0] }];
+  else lines = [{ text: "Che bello rivederti." }, { text: LINES[pick] }];
+  let at = video ? 4.5 : 2.3;
+  const delays = lines.map((l) => (at += 0.9 + (l.pause ?? 0)) - 0.9);
 
   return (
     <div
@@ -101,8 +119,16 @@ export function Welcome() {
         <div className="welcome-bubble">
           <b id="welcome-hello">{hello}</b>
           {lines.map((l, i) => (
-            <p key={i} className="welcome-line" style={{ animationDelay: `${(video ? 4.5 : 2.3) + i * 0.9}s` }}>
-              {l}
+            <p key={i} className="welcome-line" style={{ animationDelay: `${delays[i]}s` }}>
+              {l.text}
+              {l.arabic && (
+                <>
+                  {" "}
+                  <span className="welcome-ar" lang="ar" dir="rtl">
+                    {l.arabic}
+                  </span>
+                </>
+              )}
             </p>
           ))}
         </div>
