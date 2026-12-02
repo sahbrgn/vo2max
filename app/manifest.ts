@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 /** Permette di installare l'app sulla schermata Home (Android e iPhone). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "vo2max · Corri insieme a Milano",
-    short_name: "vo2max",
-    description: "Trova runner con il tuo ritmo e uscite di gruppo vicino a casa.",
+    name: "Nafas Run Club",
+    short_name: "Nafas",
+    description: "Nafas Run Club: trova runner con il tuo ritmo e uscite di gruppo vicino a casa, a Milano e dintorni.",
     lang: "it",
     start_url: "/",
     scope: "/",

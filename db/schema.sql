@@ -1,4 +1,4 @@
--- Schema del database vo2max (Postgres / Supabase).
+-- Schema del database di Nafas (Postgres / Supabase).
 -- Si può rieseguire: crea solo ciò che manca.
 
 create table if not exists runners (

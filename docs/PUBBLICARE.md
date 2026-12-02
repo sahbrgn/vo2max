@@ -1,6 +1,6 @@
-# Pubblicare vo2max online
+# Pubblicare Nafas online
 
-Alla fine avrai un link (tipo `https://vo2max.vercel.app`) che si apre da qualsiasi telefono e si può installare sulla schermata Home.
+Alla fine avrai un link (tipo `https://nafas.vercel.app`) che si apre da qualsiasi telefono e si può installare sulla schermata Home.
 Servono tre account gratuiti: **Supabase** (il database), **Resend** (le email di accesso) e **Vercel** (che fa girare l'app).
 Tempo stimato: 30–40 minuti. Per il Play Store, dopo questa guida, segui [PLAY-STORE.md](PLAY-STORE.md).
 
@@ -10,7 +10,7 @@ Tempo stimato: 30–40 minuti. Per il Play Store, dopo questa guida, segui [PLAY
 
 1. Vai su [supabase.com](https://supabase.com) e registrati (anche con l'account GitHub).
 2. **New project**:
-   - *Name*: `vo2max`
+   - *Name*: `nafas`
    - *Database password*: generane una e **salvala** (ti servirà subito).
    - *Region*: **Central EU (Frankfurt)**, la più vicina all'Italia.
 3. Quando il progetto è pronto, premi **Connect** in alto.
@@ -52,23 +52,24 @@ Il login avviene con un link via email, quindi l'app deve poter inviare email.
 1. Registrati su [resend.com](https://resend.com).
 2. **API Keys → Create API Key** (permesso *Sending access*). Copia la chiave (inizia con `re_`): è la tua
    **`RESEND_API_KEY`**. Anche questa è come una password.
-3. **Domains → Add Domain**: aggiungi il tuo dominio (es. `vo2max.it`) e inserisci presso il tuo registrar i record DNS
+3. **Domains → Add Domain**: aggiungi il tuo dominio (es. `nafas.run`) e inserisci presso il tuo registrar i record DNS
    che Resend ti indica. Finché il dominio non è verificato, Resend consegna le email **solo al tuo indirizzo**:
    va bene per provare, non per far entrare altre persone.
-4. Il mittente sarà, per esempio, `vo2max <accesso@vo2max.it>`: è la tua **`EMAIL_FROM`**.
+4. Il mittente sarà, per esempio, `Nafas Run Club <accesso@nafas.run>`: è la tua **`EMAIL_FROM`**.
+   Finché non hai un dominio verificato usa `Nafas Run Club <onboarding@resend.dev>`.
 
 ## 4. Pubblica su Vercel
 
 1. Il codice deve essere sul branch principale (`main`) del repository GitHub. Se è su un altro branch, unisci prima le modifiche in `main` (con una pull request).
 2. Vai su [vercel.com](https://vercel.com), registrati con GitHub e premi **Add New → Project**.
-3. Importa il repository `vo2max`. Vercel riconosce da solo che è un progetto Next.js.
+3. Importa il repository `vo2max` (il nome del repository resta quello storico). Vercel riconosce da solo che è un progetto Next.js.
 4. Apri **Environment Variables** e aggiungi:
    | Nome | Valore |
    |---|---|
    | `DATABASE_URL` | la stringa del punto 1 |
    | `RESEND_API_KEY` | la chiave del punto 3 |
    | `EMAIL_FROM` | il mittente del punto 3 |
-   | `APP_URL` | l'indirizzo dell'app, es. `https://vo2max.vercel.app` (puoi aggiungerlo dopo il primo deploy) |
+   | `APP_URL` | l'indirizzo dell'app, es. `https://nafas.vercel.app` (puoi aggiungerlo dopo il primo deploy) |
    | `NEXT_PUBLIC_PRIVACY_OWNER` | il tuo nome (o della tua associazione/azienda), mostrato nell'informativa privacy |
    | `NEXT_PUBLIC_PRIVACY_EMAIL` | l'email a cui gli utenti possono scrivere per la privacy |
    | `NEXT_PUBLIC_DEMO_PROFILES` | `on` *(facoltativo: mostra i runner di esempio nella pagina Profilo, utile per le demo)* |

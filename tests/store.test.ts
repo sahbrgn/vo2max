@@ -182,7 +182,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
 }
 
 // File JSON locale.
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vo2max-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nafas-"));
 contract(
   "file JSON",
   async () => new FileStore(path.join(tmp, "db.json")),

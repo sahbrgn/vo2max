@@ -1,4 +1,10 @@
-# vo2max · Corri insieme a Milano
+# Nafas Run Club · Corri insieme a Milano
+
+> *Nafas è il respiro di chi si concede, ancora una volta, la possibilità di stupirsi.*
+> (Nafas, in arabo, significa "respiro".)
+
+L'app si chiama **Nafas** (sotto l'icona) e la community **Nafas Run Club** (nome completo, anche sugli store).
+Il repository mantiene il nome storico `vo2max`.
 
 Community di corsa per città: trova runner con il tuo ritmo e uscite di gruppo vicino a casa.
 Prototipo che parte da **Milano**.
@@ -57,7 +63,7 @@ Tutte le variabili d'ambiente sono descritte in [`.env.example`](.env.example).
 I test dell'archivio girano sempre sul file; per provarli anche su Postgres (il database indicato viene **svuotato**):
 
 ```bash
-TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/vo2max_test" npm test
+TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/nafas_test" npm test
 ```
 
 ## Struttura

@@ -1,4 +1,4 @@
-export const metadata = { title: "Offline · vo2max" };
+export const metadata = { title: "Offline · Nafas" };
 
 /** Mostrata dal service worker quando manca la connessione. */
 export default function OfflinePage() {

@@ -5,18 +5,18 @@ import type { Store } from "./types";
 
 export type { Store, StoreResult } from "./types";
 
-const globalForStore = globalThis as unknown as { vo2maxStore?: Store };
+const globalForStore = globalThis as unknown as { nafasStore?: Store };
 
 /**
  * Con DATABASE_URL impostata usa Postgres (es. Supabase); altrimenti il file
  * data/db.json. L'istanza è condivisa per non aprire una connessione a ogni richiesta.
  */
 export function getStore(): Store {
-  if (!globalForStore.vo2maxStore) {
+  if (!globalForStore.nafasStore) {
     const url = process.env.DATABASE_URL;
-    globalForStore.vo2maxStore = url
+    globalForStore.nafasStore = url
       ? new PostgresStore(url)
-      : new FileStore(process.env.VO2MAX_DB ?? path.join(process.cwd(), "data", "db.json"));
+      : new FileStore(process.env.NAFAS_DB ?? process.env.VO2MAX_DB ?? path.join(process.cwd(), "data", "db.json"));
   }
-  return globalForStore.vo2maxStore;
+  return globalForStore.nafasStore;
 }

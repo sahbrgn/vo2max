@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Informativa privacy · vo2max" };
+export const metadata: Metadata = { title: "Informativa privacy · Nafas Run Club" };
 
 // Da completare prima della pubblicazione: impostare queste variabili su Vercel.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "[Nome e cognome o ragione sociale del titolare]";
@@ -13,6 +13,11 @@ export default function PrivacyPage() {
     <article className="narrow prose">
       <header className="page-title"><h1>Informativa privacy</h1></header>
       <p className="muted">Ultimo aggiornamento: {UPDATED}</p>
+
+      <p>
+        Questa informativa riguarda <strong>Nafas Run Club</strong> (app &quot;Nafas&quot;), la community per trovare
+        persone con cui correre a Milano e dintorni.
+      </p>
 
       <h2>Chi tratta i tuoi dati</h2>
       <p>
