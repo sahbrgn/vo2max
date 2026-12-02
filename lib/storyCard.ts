@@ -20,6 +20,53 @@ export interface StoryContent {
   photo?: HTMLImageElement | null;
   /** Barra di avanzamento (0-1), per la sfida del mese. */
   progress?: number;
+  /** Percorso della corsa [lat, lon], disegnato come una linea bianca. */
+  route?: [number, number][];
+}
+
+/** Lo spazio del percorso in ogni modello: sopra i testi. */
+const ROUTE_BOX: Record<StoryTemplate, { y: number; h: number }> = {
+  classica: { y: 320, h: 640 },
+  numero: { y: 320, h: 560 },
+  mono: { y: 300, h: 760 },
+  editoriale: { y: 330, h: 800 },
+  sticker: { y: 150, h: 360 },
+};
+
+/** Disegna il percorso centrato nel riquadro, con le proporzioni giuste (longitudine schiacciata con la latitudine). */
+export function drawRoute(ctx: CanvasRenderingContext2D, route: [number, number][], x: number, y: number, w: number, h: number, line = 10) {
+  if (route.length < 2) return;
+  const k = Math.cos((route[0][0] * Math.PI) / 180);
+  const xs = route.map((p) => p[1] * k);
+  const ys = route.map((p) => -p[0]);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const spanX = Math.max(...xs) - minX || 1e-6;
+  const spanY = Math.max(...ys) - minY || 1e-6;
+  const scale = Math.min((w - line * 2) / spanX, (h - line * 2) / spanY);
+  const ox = x + (w - spanX * scale) / 2;
+  const oy = y + (h - spanY * scale) / 2;
+  ctx.save();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = line;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(0,0,0,0.5)";
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  route.forEach((_, i) => {
+    const px = ox + (xs[i] - minX) * scale;
+    const py = oy + (ys[i] - minY) * scale;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  // Arrivo: un pallino pieno.
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(ox + (xs[xs.length - 1] - minX) * scale, oy + (ys[ys.length - 1] - minY) * scale, line * 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** I modelli della card: stessa uscita, grafiche diverse. */
@@ -166,8 +213,12 @@ export async function drawStory(canvas: HTMLCanvasElement, c: StoryContent, temp
   canvas.height = STORY_H;
   const ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, STORY_W, STORY_H);
+  if (template !== "sticker") drawBackground(ctx, c.photo, template === "classica" ? 0 : template === "numero" ? 0.15 : 0.35);
+  if (c.route?.length) {
+    const box = ROUTE_BOX[template];
+    drawRoute(ctx, c.route, PAD, box.y, STORY_W - PAD * 2, box.h, template === "sticker" ? 9 : 11);
+  }
   if (template === "sticker") return drawSticker(ctx, family, c);
-  drawBackground(ctx, c.photo, template === "classica" ? 0 : template === "numero" ? 0.15 : 0.35);
   if (template === "numero") return drawNumber(ctx, family, c);
   if (template === "mono") return drawMono(ctx, family, c);
   if (template === "editoriale") return drawEditorial(ctx, family, c);
@@ -262,7 +313,9 @@ function drawNumber(ctx: CanvasRenderingContext2D, family: string, c: StoryConte
   ctx.font = `800 ${size}px ${family}`;
   while (ctx.measureText(c.big.value).width > width - 150 && size > 220) ctx.font = `800 ${(size -= 20)}px ${family}`;
   const numW = ctx.measureText(c.big.value).width;
-  const base = STORY_H - 330;
+  // La virgola dei decimali ("7,4") scende sotto la riga: lascio spazio ai testi sotto.
+  const drop = /[,.]/.test(c.big.value) ? Math.round(size * 0.2) : 0;
+  const base = STORY_H - 330 - drop;
   ctx.save();
   ctx.letterSpacing = "-0.04em";
   ctx.fillText(c.big.value, PAD - size * 0.04, base);
@@ -279,12 +332,12 @@ function drawNumber(ctx: CanvasRenderingContext2D, family: string, c: StoryConte
   }
   ctx.font = `500 34px ${family}`;
   ctx.globalAlpha = 0.85;
-  ctx.fillText(c.stats.map((s) => `${s.value} ${s.label}`).join("   ·   "), PAD, base + 90);
+  ctx.fillText(c.stats.map((s) => `${s.value} ${s.label}`).join("   ·   "), PAD, base + drop + 90);
   ctx.globalAlpha = 0.6;
   ctx.font = `500 30px ${family}`;
-  ctx.fillText(c.kicker, PAD, base + 150);
+  ctx.fillText(c.kicker, PAD, base + drop + 150);
   ctx.globalAlpha = 1;
-  if (c.progress != null) progressBar(ctx, PAD, base + 200, width, c.progress);
+  if (c.progress != null) progressBar(ctx, PAD, base + drop + 200, width, c.progress);
 }
 
 /** "Mono": dati in colonna con caratteri a larghezza fissa, tipo scontrino. */

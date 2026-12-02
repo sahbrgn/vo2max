@@ -63,6 +63,18 @@ export default function PrivacyPage() {
           profilo o dalle impostazioni del telefono.
         </li>
         <li>
+          <strong>Dopo le uscite</strong>: la conferma &quot;c&apos;ero&quot; o &quot;non c&apos;ero&quot;, gli applausi e le foto
+          dell&apos;uscita che carichi. Le conferme e gli applausi sono visibili agli altri utenti; le foto solo a chi
+          era iscritto all&apos;uscita.
+        </li>
+        <li>
+          <strong>Corse registrate</strong> (facoltative): se carichi il file di una corsa (GPX, FIT, TCX), il file
+          viene letto nel tuo telefono e non arriva a noi. Salviamo solo data e ora, distanza, tempo, dislivello e un
+          percorso semplificato, senza i primi e gli ultimi 200 metri. Le corse le vedi solo tu; se una corsa coincide
+          con un&apos;uscita a cui eri iscritto, la colleghiamo a quell&apos;uscita e confermiamo il tuo &quot;c&apos;ero&quot;.
+          Puoi togliere ogni corsa quando vuoi.
+        </li>
+        <li>
           <strong>Lista d&apos;attesa</strong>: le uscite al completo per cui ti metti in attesa, visibili agli altri
           utenti come le iscrizioni.
         </li>
@@ -71,7 +83,11 @@ export default function PrivacyPage() {
           dei fornitori di hosting (ad esempio l&apos;indirizzo IP). Non usiamo cookie di profilazione né pubblicità.
         </li>
       </ul>
-      <p>Non raccogliamo la tua posizione GPS, i contatti della rubrica, altre foto oltre a quella del profilo, né dati di pagamento.</p>
+      <p>
+        Non accediamo alla posizione del tuo telefono: il percorso arriva solo dalle corse che scegli di caricare.
+        Non raccogliamo i contatti della rubrica, altre foto oltre a quelle che carichi, dati sanitari diversi da
+        distanza e tempo delle corse, né dati di pagamento.
+      </p>
 
       <h2>Perché e su quale base</h2>
       <p>

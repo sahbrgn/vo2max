@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "../seed";
-import { DEFAULT_NOTIFY, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
+import { DUPLICATE_MS, matchRun, type ActivityInput } from "../activity";
+import { DEFAULT_NOTIFY, type Activity, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -78,9 +79,11 @@ interface FileDb {
   cheers: { runId: string; from: string; to: string; at: string }[];
   /** Foto delle uscite come data URL. */
   runPhotos: { id: string; runId: string; authorId: string; data: string; at: string }[];
+  checkins: { runId: string; runnerId: string; present: boolean; at: string }[];
+  activities: Activity[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -137,7 +140,8 @@ export class FileStore implements Store {
   private withExtras(db: FileDb, run: Run): Run {
     const cheers = db.cheers.filter((c) => c.runId === run.id).map(({ from, to }) => ({ from, to }));
     const photos = db.runPhotos.filter((p) => p.runId === run.id).map(({ id, authorId, at }) => ({ id, authorId, at }));
-    return { ...run, ...(cheers.length ? { cheers } : {}), ...(photos.length ? { photos } : {}) };
+    const checkins = db.checkins.filter((c) => c.runId === run.id).map(({ runnerId, present }) => ({ runnerId, present }));
+    return { ...run, ...(cheers.length ? { cheers } : {}), ...(photos.length ? { photos } : {}), ...(checkins.length ? { checkins } : {}) };
   }
 
   // --- Applausi, foto delle uscite, sfida del mese ---
@@ -185,12 +189,62 @@ export class FileStore implements Store {
 
   async runsBetween(from: Date, to: Date) {
     const now = new Date();
-    return this.read()
-      .runs.filter((r) => {
+    const db = this.read();
+    return db.runs
+      .filter((r) => {
         const t = new Date(r.startsAt);
         return t >= from && t < to && t <= now;
       })
-      .map((r) => ({ ...r, messages: [] }));
+      .map((r) => {
+        const checkins = db.checkins.filter((c) => c.runId === r.id).map(({ runnerId, present }) => ({ runnerId, present }));
+        return { ...r, messages: [], ...(checkins.length ? { checkins } : {}) };
+      });
+  }
+
+  // --- Tracking: "c'ero" e corse registrate ---
+
+  async setCheckin(runId: string, runnerId: string, present: boolean) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (!wasThere(run, runnerId)) return ERR.notJoined();
+      setCheckinRow(db, runId, runnerId, present);
+      return ok(this.withExtras(db, run));
+    });
+  }
+
+  async addActivity(runnerId: string, input: ActivityInput) {
+    return this.update((db) => {
+      const t = new Date(input.startedAt).getTime();
+      const dup = db.activities.some(
+        (a) =>
+          a.runnerId === runnerId &&
+          ((input.externalId && a.source === input.source && a.externalId === input.externalId) ||
+            Math.abs(new Date(a.startedAt).getTime() - t) < DUPLICATE_MS),
+      );
+      if (dup) return ERR.duplicateActivity();
+      const run = matchRun(db.runs, runnerId, input.startedAt);
+      const activity: Activity = compact({ id: newId("a"), runnerId, ...input, runId: run?.id, createdAt: new Date().toISOString() });
+      db.activities.push(activity);
+      if (run) setCheckinRow(db, run.id, runnerId, true);
+      return ok(structuredClone(activity));
+    });
+  }
+
+  async listActivities(runnerId: string) {
+    return this.read()
+      .activities.filter((a) => a.runnerId === runnerId)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }
+
+  async deleteActivity(runnerId: string, activityId: string) {
+    return this.update((db) => {
+      const a = db.activities.find((x) => x.id === activityId);
+      if (!a || a.runnerId !== runnerId) return ERR.activityNotFound();
+      db.activities = db.activities.filter((x) => x.id !== activityId);
+      return ok(null);
+    });
   }
 
   async getRun(id: string) {
@@ -264,6 +318,8 @@ export class FileStore implements Store {
       const ids = new Set(gone.map((r) => r.id));
       db.cheers = db.cheers.filter((c) => !ids.has(c.runId));
       db.runPhotos = db.runPhotos.filter((p) => !ids.has(p.runId));
+      db.checkins = db.checkins.filter((c) => !ids.has(c.runId));
+      for (const a of db.activities) if (a.runId && ids.has(a.runId)) delete a.runId;
       return ok(gone);
     });
   }
@@ -554,6 +610,9 @@ export class FileStore implements Store {
         const gone = new Set(db.runs.map((r) => r.id));
         db.cheers = db.cheers.filter((c) => c.from !== rid && c.to !== rid && gone.has(c.runId));
         db.runPhotos = db.runPhotos.filter((p) => p.authorId !== rid && gone.has(p.runId));
+        db.checkins = db.checkins.filter((c) => c.runnerId !== rid && gone.has(c.runId));
+        db.activities = db.activities.filter((a) => a.runnerId !== rid);
+        for (const a of db.activities) if (a.runId && !gone.has(a.runId)) delete a.runId;
         db.pushSubs = db.pushSubs.filter((s) => s.runnerId !== rid);
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
       }
@@ -623,6 +682,11 @@ export class FileStore implements Store {
   }
 }
 
+function setCheckinRow(db: FileDb, runId: string, runnerId: string, present: boolean) {
+  db.checkins = db.checkins.filter((c) => !(c.runId === runId && c.runnerId === runnerId));
+  db.checkins.push({ runId, runnerId, present, at: new Date().toISOString() });
+}
+
 function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
   if (!db.groupMembers.some((m) => m.zoneId === zoneId && m.runnerId === runnerId)) {
     db.groupMembers.push({ zoneId, runnerId, joinedAt: new Date().toISOString() });
@@ -633,12 +697,16 @@ function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
 function applySeed(db: FileDb, seed: Db) {
   const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
   db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
-  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, ...r }) => r)];
+  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, checkins: _k, ...r }) => r)];
   db.cheers = [
     ...db.cheers.filter((c) => !c.runId.startsWith("demo-")),
     ...seed.runs.flatMap((r) => (r.cheers ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),
   ];
   db.runPhotos = db.runPhotos.filter((p) => !p.runId.startsWith("demo-"));
+  db.checkins = [
+    ...db.checkins.filter((c) => !c.runId.startsWith("demo-")),
+    ...seed.runs.flatMap((r) => (r.checkins ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),
+  ];
   for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
   db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];
   for (const m of seed.groupMessages ?? []) joinGroup(db, m.zoneId, m.authorId);

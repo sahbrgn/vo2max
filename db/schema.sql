@@ -214,5 +214,33 @@ create table if not exists run_photos (
 );
 create index if not exists run_photos_run_idx on run_photos (run_id, at);
 
+-- "C'ero" / "Non c'ero": lo dicono gli iscritti dopo la partenza. Nella sfida contano solo i "c'ero".
+create table if not exists run_checkins (
+  run_id    text not null references runs (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  present   boolean not null,
+  at        timestamptz not null default now(),
+  primary key (run_id, runner_id)
+);
+
+-- Corse registrate (file GPX/TCX/FIT, in futuro Garmin e Strava). Le vede solo chi le ha corse.
+create table if not exists activities (
+  id             text primary key,
+  runner_id      text not null references runners (id) on delete cascade,
+  source         text not null check (source in ('gpx', 'tcx', 'fit', 'garmin', 'strava')),
+  external_id    text,
+  started_at     timestamptz not null,
+  distance_km    numeric(6, 2) not null check (distance_km > 0),
+  duration_sec   integer not null check (duration_sec > 0),
+  elevation_gain integer,
+  route          jsonb not null default '[]',
+  run_id         text references runs (id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists activities_runner_idx on activities (runner_id, started_at desc);
+create unique index if not exists activities_external_idx on activities (runner_id, source, external_id) where external_id is not null;
+
 alter table run_cheers enable row level security;
 alter table run_photos enable row level security;
+alter table run_checkins enable row level security;
+alter table activities enable row level security;

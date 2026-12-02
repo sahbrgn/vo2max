@@ -2703,3 +2703,136 @@ details.more summary::-webkit-details-marker {
 .story-preview.sticker {
   background: repeating-conic-gradient(#3a3a3e 0% 25%, #232326 0% 50%) 0 0 / 22px 22px;
 }
+
+/* --- Tracking: "c'ero" e corse registrate --- */
+.checkin-card > b {
+  display: block;
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+.checkin-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.checkin-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.checkin-done > div {
+  flex: 1;
+  min-width: 0;
+}
+.checkin-done b,
+.checkin-done small {
+  display: block;
+}
+.checkin-badge {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+}
+.checkin-badge.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.checkin-count {
+  margin: 12px 0 0;
+}
+.activity-upload {
+  margin-top: 12px;
+}
+.activity-upload .note,
+.activity-upload .error-text {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.export-help {
+  margin-top: 10px;
+}
+.export-help summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+.export-help ul {
+  padding-left: 18px;
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+.my-runs {
+  margin-bottom: 16px;
+}
+.my-runs .section-title {
+  margin-bottom: 4px;
+}
+.my-runs .section-title h2,
+.my-runs .section-title span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.month-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 2px;
+}
+.month-total b {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.activity-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.activity-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.activity-list .icon-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.activity-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.activity-main b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.route-shape {
+  flex: none;
+  color: var(--hi);
+  background: var(--surface-2);
+  border-radius: 14px;
+}

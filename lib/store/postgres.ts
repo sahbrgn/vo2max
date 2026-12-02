@@ -1,6 +1,9 @@
 import postgres from "postgres";
 import {
   DEFAULT_NOTIFY,
+  type Activity,
+  type ActivitySource,
+  type Checkin,
   type Cheer,
   type Db,
   type GroupDetail,
@@ -15,6 +18,7 @@ import {
   type RunType,
 } from "../types";
 import type { RunInput, RunnerInput } from "../validate";
+import { DUPLICATE_MS, LINK_AFTER_MS, LINK_BEFORE_MS, matchRun, type ActivityInput } from "../activity";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -65,7 +69,7 @@ const toGroupMessage = (m: Row): GroupMessage => ({
   at: iso(m.at),
 });
 
-function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[], cheers: Cheer[] = [], photos: RunPhoto[] = []): Run {
+function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[], cheers: Cheer[] = [], photos: RunPhoto[] = [], checkins: Checkin[] = []): Run {
   return {
     id: String(r.id),
     title: String(r.title),
@@ -88,11 +92,26 @@ function toRun(r: Row, participants: string[], messages: Message[], waitlist: st
     waitlist: waitlist.length ? waitlist : undefined,
     cheers: cheers.length ? cheers : undefined,
     photos: photos.length ? photos : undefined,
+    checkins: checkins.length ? checkins : undefined,
     createdAt: iso(r.createdAt),
     participants,
     messages,
   };
 }
+
+const toActivity = (a: Row): Activity => ({
+  id: String(a.id),
+  runnerId: String(a.runnerId),
+  source: a.source as ActivitySource,
+  externalId: opt(a.externalId),
+  startedAt: iso(a.startedAt),
+  distanceKm: Number(a.distanceKm),
+  durationSec: Number(a.durationSec),
+  elevationGain: a.elevationGain == null ? undefined : Number(a.elevationGain),
+  route: (typeof a.route === "string" ? JSON.parse(a.route) : a.route) as [number, number][],
+  runId: opt(a.runId),
+  createdAt: iso(a.createdAt),
+});
 
 const toAccount = (a: Row): Account => ({
   id: String(a.id),
@@ -142,6 +161,7 @@ export class PostgresStore implements Store {
       select run_id, runner_id from run_waitlist where run_id in ${sql(ids)} order by added_at, runner_id`;
     const cheers = await sql`select run_id, from_id, to_id from run_cheers where run_id in ${sql(ids)} order by at`;
     const photos = await sql`select id, run_id, author_id, at from run_photos where run_id in ${sql(ids)} order by at, id`;
+    const checkins = await this.checkinsOf(sql, ids);
     return rows.map((r) =>
       toRun(
         r,
@@ -150,8 +170,20 @@ export class PostgresStore implements Store {
         waits.filter((w) => w.runId === r.id).map((w) => String(w.runnerId)),
         cheers.filter((c) => c.runId === r.id).map((c) => ({ from: String(c.fromId), to: String(c.toId) })),
         photos.filter((p) => p.runId === r.id).map((p) => ({ id: String(p.id), authorId: String(p.authorId), at: iso(p.at) })),
+        checkins.get(String(r.id)),
       ),
     );
+  }
+
+  private async checkinsOf(sql: Sql, ids: string[]): Promise<Map<string, Checkin[]>> {
+    const rows = await sql`select run_id, runner_id, present from run_checkins where run_id in ${sql(ids)} order by at, runner_id`;
+    const out = new Map<string, Checkin[]>();
+    for (const c of rows) {
+      const list = out.get(String(c.runId)) ?? [];
+      list.push({ runnerId: String(c.runnerId), present: Boolean(c.present) });
+      out.set(String(c.runId), list);
+    }
+    return out;
   }
 
   private async loadRun(sql: Sql, id: string): Promise<Run> {
@@ -228,7 +260,67 @@ export class PostgresStore implements Store {
     const ids = rows.map((r) => String(r.id));
     const parts = await this.sql`
       select run_id, runner_id from run_participants where run_id in ${this.sql(ids)} order by joined_at, runner_id`;
-    return rows.map((r) => toRun(r, parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)), [], []));
+    const checkins = await this.checkinsOf(this.sql, ids);
+    return rows.map((r) => toRun(r, parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)), [], [], [], [], checkins.get(String(r.id))));
+  }
+
+  // --- Tracking: "c'ero" e corse registrate ---
+
+  async setCheckin(runId: string, runnerId: string, present: boolean): Promise<StoreResult<Run>> {
+    return this.sql.begin(async (tx) => {
+      const run = await this.loadRun(tx, runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (!wasThere(run, runnerId)) return ERR.notJoined();
+      await tx`insert into run_checkins ${tx({ runId, runnerId, present })}
+        on conflict (run_id, runner_id) do update set present = excluded.present, at = now()`;
+      return ok(await this.loadRun(tx, runId));
+    });
+  }
+
+  async addActivity(runnerId: string, input: ActivityInput): Promise<StoreResult<Activity>> {
+    return this.sql.begin(async (tx) => {
+      // Una corsa alla volta per runner: evita doppioni se arrivano due caricamenti insieme.
+      await tx`select id from runners where id = ${runnerId} for update`;
+      const t = new Date(input.startedAt);
+      const [dup] = await tx`
+        select id from activities where runner_id = ${runnerId} and (
+          abs(extract(epoch from (started_at - ${t}::timestamptz))) * 1000 < ${DUPLICATE_MS}
+          or (${input.externalId ?? null}::text is not null and source = ${input.source} and external_id = ${input.externalId ?? null}))`;
+      if (dup) return ERR.duplicateActivity();
+      const near = await tx`
+        select r.* from runs r join run_participants p on p.run_id = r.id and p.runner_id = ${runnerId}
+        where r.starts_at between ${new Date(t.getTime() - LINK_AFTER_MS)} and ${new Date(t.getTime() + LINK_BEFORE_MS)}`;
+      const run = matchRun(await this.runsWithDetails(tx, near), runnerId, input.startedAt);
+      const row = {
+        id: newId("a"),
+        runnerId,
+        source: input.source,
+        externalId: input.externalId,
+        startedAt: t,
+        distanceKm: input.distanceKm,
+        durationSec: input.durationSec,
+        elevationGain: input.elevationGain,
+        route: tx.json(input.route),
+        runId: run?.id,
+      };
+      const [saved] = await tx`insert into activities ${tx(row)} returning *`;
+      if (run) {
+        await tx`insert into run_checkins ${tx({ runId: run.id, runnerId, present: true })}
+          on conflict (run_id, runner_id) do update set present = true, at = now()`;
+      }
+      return ok(toActivity(saved));
+    });
+  }
+
+  async listActivities(runnerId: string): Promise<Activity[]> {
+    const rows = await this.sql`select * from activities where runner_id = ${runnerId} order by started_at desc`;
+    return rows.map(toActivity);
+  }
+
+  async deleteActivity(runnerId: string, activityId: string): Promise<StoreResult<null>> {
+    const rows = await this.sql`delete from activities where id = ${activityId} and runner_id = ${runnerId} returning id`;
+    return rows.length ? ok(null) : ERR.activityNotFound();
   }
 
   async getRun(id: string): Promise<Run | null> {
@@ -368,7 +460,7 @@ export class PostgresStore implements Store {
       }
       await tx`delete from runs where id like 'demo-%'`;
       for (const run of db.runs) {
-        const { participants, messages, waitlist, cheers, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
+        const { participants, messages, waitlist, cheers, checkins, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
         await tx`insert into runs ${tx(cols)}`;
         for (const [i, w] of (waitlist ?? []).entries()) {
           const addedAt = new Date(new Date(run.createdAt).getTime() + i * 1000);
@@ -380,6 +472,9 @@ export class PostgresStore implements Store {
         }
         for (const m of messages) {
           await tx`insert into messages ${tx({ id: m.id, runId: run.id, authorId: m.authorId, text: m.text, at: m.at })}`;
+        }
+        for (const c of checkins ?? []) {
+          await tx`insert into run_checkins ${tx({ runId: run.id, runnerId: c.runnerId, present: c.present, at: run.startsAt })}`;
         }
         for (const c of cheers ?? []) {
           await tx`insert into run_cheers ${tx({ runId: run.id, fromId: c.from, toId: c.to, at: run.startsAt })}`;

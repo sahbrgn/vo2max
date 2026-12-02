@@ -11,6 +11,7 @@ import { Avatar } from "../../components/Avatar";
 import { Icon } from "../../components/Icon";
 import { ZoneSelect } from "../../components/ZoneSelect";
 import { NotifyBox } from "../../components/NotifyBox";
+import { MyRuns } from "../../components/MyRuns";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
@@ -60,6 +61,7 @@ function Profile() {
               </span>
             </p>
           )}
+          {me && <MyRuns />}
           <ProfileForm me={me} next={next} />
           {me && <NotifyBox />}
           {me && <BlockedBox />}

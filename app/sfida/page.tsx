@@ -73,7 +73,7 @@ export default function ChallengePage() {
 
       <p className="note small" style={{ marginTop: 12 }}>
         <Icon name="info" size={18} />
-        <span>Ogni uscita di gruppo conta: i km valgono per ognuno di chi c&apos;era e vanno alla sua zona.</span>
+        <span>Ogni uscita di gruppo conta: i km valgono per ognuno di chi conferma &quot;c&apos;ero&quot; a fine uscita e vanno alla sua zona.</span>
       </p>
 
       <section className="section">

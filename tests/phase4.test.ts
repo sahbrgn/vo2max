@@ -13,18 +13,18 @@ describe("sfida del mese", () => {
     expect(to.toISOString()).toBe("2027-01-31T23:00:00.000Z");
   });
 
-  it("somma i km di ogni partecipante e li dà alla sua zona", () => {
+  it("somma i km di chi ha confermato \"c'ero\" e li dà alla sua zona", () => {
     const db = buildSeed(NOW);
     const c = buildChallenge(db.runs, db.runners, "u-giulia", NOW);
-    // 8 km × 5 + 21 km × 4 + 10 km × 3: le uscite future non contano.
-    expect(c.km).toBe(154);
+    // 8 km × 4 + 21 km × 4 + 10 km × 2: Paolo non ha confermato, Anna non c'era, le uscite future non contano.
+    expect(c.km).toBe(136);
     expect(c.runs).toBe(3);
-    expect(c.runners).toBe(10);
+    expect(c.runners).toBe(8);
     expect(c.month).toBe("dicembre");
     expect(c.mine).toMatchObject({ km: 29, runs: 2, zoneId: "isola" });
     // Prima la zona con più km: San Siro (Federico: 8 + 10) e Isola (Giulia: 29).
     expect(c.zones[0]).toMatchObject({ zoneId: "isola", km: 29, runners: 1 });
-    expect(c.zones.reduce((s, z) => s + z.km, 0)).toBe(154);
+    expect(c.zones.reduce((s, z) => s + z.km, 0)).toBe(136);
     expect(c.mine!.rank).toBe(1);
     expect(c.daysLeft).toBe(17);
   });
@@ -34,7 +34,7 @@ describe("sfida del mese", () => {
     const c = buildChallenge(db.runs, db.runners, undefined, new Date("2026-12-02T12:00:00Z"));
     // Solo quella di ieri (1 dicembre); le altre sono di novembre.
     expect(c.runs).toBe(1);
-    expect(c.km).toBe(40);
+    expect(c.km).toBe(32);
     expect(c.mine).toBeUndefined();
   });
 });

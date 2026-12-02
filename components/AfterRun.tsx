@@ -3,6 +3,9 @@
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "../lib/image";
 import { MAX_PHOTOS_EACH } from "../lib/store/limits";
+import { presentIds } from "../lib/activity";
+import { getNeighborhood } from "../lib/milano";
+import { ActivityUpload } from "./ActivityUpload";
 import type { Run, Runner } from "../lib/types";
 import { useApp } from "./AppState";
 import { Avatar } from "./Avatar";
@@ -10,7 +13,7 @@ import { Icon } from "./Icon";
 
 export const photoUrl = (runId: string, photoId: string) => `/api/runs/${runId}/photos/${photoId}`;
 
-/** Dopo la partenza: applausi tra chi c'era ("Incoraggia") e foto dell'uscita. */
+/** Dopo la partenza: "c'ero", applausi tra chi c'era ("Incoraggia") e foto dell'uscita. */
 export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; onStory: () => void }) {
   const { runners, call } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,6 +59,11 @@ export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; on
   };
 
   const openPhoto = photos.find((p) => p.id === open);
+  const myCheckin = me ? run.checkins?.find((c) => c.runnerId === me.id) : undefined;
+  const confirmed = presentIds(run).size;
+  const checkin = (present: boolean) => act("checkin", () => call(`/api/runs/${run.id}/checkin`, { present }));
+  const zoneName = me ? (getNeighborhood(me.neighborhood)?.name ?? "la tua zona") : "";
+  const km = String(run.distanceKm).replace(".", ",");
 
   return (
     <section className="section after-run">
@@ -66,7 +74,45 @@ export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; on
         {cheers.length > 0 && <span className="muted small">{cheers.length === 1 ? "1 applauso" : `${cheers.length} applausi`}</span>}
       </div>
 
-      <div className="card">
+      {there && (
+        <div className="card checkin-card">
+          {!myCheckin ? (
+            <>
+              <b>Eri all&apos;uscita?</b>
+              <p className="flush small muted">Conferma: i tuoi {km} km contano per {zoneName} nella sfida del mese.</p>
+              <div className="checkin-actions">
+                <button className="btn btn-primary" disabled={busy === "checkin"} onClick={() => checkin(true)}>
+                  <Icon name="check" size={18} /> C&apos;ero
+                </button>
+                <button className="btn" disabled={busy === "checkin"} onClick={() => checkin(false)}>
+                  Non c&apos;ero
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="checkin-done">
+              <span className={`checkin-badge ${myCheckin.present ? "on" : ""}`}>
+                <Icon name={myCheckin.present ? "check" : "close"} size={18} />
+              </span>
+              <div>
+                <b>{myCheckin.present ? "C'eri: confermato" : "Non c'eri"}</b>
+                <small className="muted">
+                  {myCheckin.present ? `${km} km per ${zoneName} nella sfida del mese.` : "Questa uscita non conta nella tua sfida."}
+                </small>
+              </div>
+              <button className="btn-link small" disabled={busy === "checkin"} onClick={() => checkin(!myCheckin.present)}>
+                Cambia
+              </button>
+            </div>
+          )}
+          <p className="small muted checkin-count">
+            {confirmed} su {run.participants.length} {confirmed === 1 ? "ha confermato" : "hanno confermato"}
+          </p>
+          {myCheckin?.present !== false && <ActivityUpload label="Carica la tua corsa (GPX, FIT)" />}
+        </div>
+      )}
+
+      <div className="card" style={there ? { marginTop: 12 } : undefined}>
         {there ? (
           <>
             <p className="flush small muted">Incoraggia chi ha corso con te: un applauso a testa.</p>
@@ -125,6 +171,7 @@ export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; on
             </div>
             <span className="small">
               {run.participants.length} {run.participants.length === 1 ? "runner" : "runner insieme"}
+              {confirmed > 0 && ` · ${confirmed} ${confirmed === 1 ? "c'era, confermato" : "confermati"}`}
               {cheers.length > 0 && ` · ${cheers.length} ${cheers.length === 1 ? "applauso" : "applausi"} tra loro`}
             </span>
           </div>

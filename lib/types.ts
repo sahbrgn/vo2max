@@ -77,6 +77,8 @@ export interface Run {
   photos?: RunPhoto[];
   /** Quante foto ha l'uscita, per chi non c'era e non le vede. */
   photoCount?: number;
+  /** Dopo la partenza, gli iscritti confermano se c'erano. Nella sfida contano solo i "c'ero". */
+  checkins?: Checkin[];
   messages: Message[];
   createdAt: string;
 }
@@ -85,6 +87,34 @@ export interface Run {
 export interface Cheer {
   from: string;
   to: string;
+}
+
+/** "C'ero" (present) o "Non c'ero", detto da un iscritto dopo la partenza. */
+export interface Checkin {
+  runnerId: string;
+  present: boolean;
+}
+
+/** Da dove arriva una corsa registrata. Garmin e Strava: pronti per quando ci daranno l'accesso. */
+export type ActivitySource = "gpx" | "tcx" | "fit" | "garmin" | "strava";
+
+/** Una corsa registrata con l'orologio o il telefono. La vede solo chi l'ha corsa. */
+export interface Activity {
+  id: string;
+  runnerId: string;
+  source: ActivitySource;
+  /** Id della corsa sul servizio esterno (Garmin, Strava), per non importarla due volte. */
+  externalId?: string;
+  startedAt: string;
+  distanceKm: number;
+  /** Tempo in movimento, secondi. */
+  durationSec: number;
+  elevationGain?: number;
+  /** Percorso semplificato [lat, lon], senza inizio e fine. */
+  route: [number, number][];
+  /** L'uscita di gruppo a cui appartiene, se c'è. */
+  runId?: string;
+  createdAt: string;
 }
 
 export interface RunPhoto {

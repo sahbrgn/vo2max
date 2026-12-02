@@ -291,6 +291,10 @@ export function buildSeed(now = new Date()): Db {
 
   // Uscite già fatte nei giorni scorsi: applausi tra chi c'era e km per la sfida del mese.
   const cheers = (pairs: [string, string][]) => pairs.map(([from, to]) => ({ from, to }));
+  const checkins = (present: string[], absent: string[] = []) => [
+    ...present.map((runnerId) => ({ runnerId, present: true })),
+    ...absent.map((runnerId) => ({ runnerId, present: false })),
+  ];
   runs.push(
     run(-1, 19, 0, {
       title: "Easy serale all'Arco della Pace",
@@ -303,6 +307,8 @@ export function buildSeed(now = new Date()): Db {
       organizerId: "u-giulia",
       participants: ["u-giulia", "u-chiara", "u-sara", "u-paolo", "u-fede"],
       description: "Tre giri del parco con calma, poi stretching.",
+      // Paolo non ha ancora confermato: nella demo vede "Eri all'uscita?".
+      checkins: checkins(["u-giulia", "u-chiara", "u-sara", "u-fede"]),
       cheers: cheers([
         ["u-giulia", "u-paolo"],
         ["u-chiara", "u-paolo"],
@@ -321,6 +327,7 @@ export function buildSeed(now = new Date()): Db {
       maxParticipants: 12,
       organizerId: "u-marco",
       participants: ["u-marco", "u-elena", "u-giulia", "u-davide"],
+      checkins: checkins(["u-marco", "u-elena", "u-giulia", "u-davide"]),
       cheers: cheers([
         ["u-marco", "u-elena"],
         ["u-davide", "u-marco"],
@@ -336,6 +343,7 @@ export function buildSeed(now = new Date()): Db {
       maxParticipants: 10,
       organizerId: "u-luca",
       participants: ["u-luca", "u-fede", "u-anna"],
+      checkins: checkins(["u-luca", "u-fede"], ["u-anna"]),
     }),
   );
 

@@ -1,3 +1,4 @@
+import { presentIds } from "./activity";
 import { getNeighborhood } from "./milano";
 import { fromRome, romeParts } from "./time";
 import type { Run, Runner } from "./types";
@@ -18,7 +19,7 @@ export interface Challenge {
   /** Nome del mese da solo: "dicembre". */
   month: string;
   goalKm: number;
-  /** Km corsi insieme: ogni partecipante conta per i km dell'uscita. */
+  /** Km corsi insieme: ogni iscritto che ha confermato "c'ero" conta per i km dell'uscita. */
   km: number;
   runs: number;
   /** Persone diverse che hanno corso almeno un'uscita. */
@@ -38,13 +39,13 @@ export function monthRange(now = new Date()): { from: Date; to: Date } {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Calcola la sfida dalle uscite già partite nel mese. */
+/** Calcola la sfida dalle uscite già partite nel mese. Contano solo i "c'ero" confermati. */
 export function buildChallenge(runs: Run[], runners: Runner[], meId?: string, now = new Date(), goalKm = MONTH_GOAL_KM): Challenge {
   const { from, to } = monthRange(now);
   const byId = new Map(runners.map((r) => [r.id, r]));
   const done = runs.filter((r) => {
     const t = new Date(r.startsAt);
-    return t >= from && t < to && t <= now && r.participants.length > 0;
+    return t >= from && t < to && t <= now && presentIds(r).size > 0;
   });
 
   let km = 0;
@@ -52,7 +53,7 @@ export function buildChallenge(runs: Run[], runners: Runner[], meId?: string, no
   const zones = new Map<string, { km: number; runners: Set<string> }>();
   const mine = { km: 0, runs: 0 };
   for (const run of done) {
-    for (const pid of run.participants) {
+    for (const pid of presentIds(run)) {
       const runner = byId.get(pid);
       if (!runner) continue;
       km += run.distanceKm;

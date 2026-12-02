@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
+import type { Activity, Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
 import { fromRome, romeParts } from "../time";
 import type { RunInput, RunnerInput } from "../validate";
+import type { ActivityInput } from "../activity";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string; status: number };
 
@@ -34,6 +35,9 @@ export const ERR = {
   tooManyPhotos: () => fail(`Puoi aggiungere al massimo ${MAX_PHOTOS_EACH} foto per uscita.`, 400),
   photoNotFound: () => fail("Foto non trovata.", 404),
   notPhotoOwner: () => fail("Puoi togliere solo le tue foto (o tutte, se organizzi).", 403),
+  notJoined: () => fail("Non eri iscritto a questa uscita.", 403),
+  duplicateActivity: () => fail("Hai già caricato questa corsa.", 409),
+  activityNotFound: () => fail("Corsa non trovata.", 404),
 };
 
 export { MAX_PHOTOS_EACH } from "./limits";
@@ -141,6 +145,19 @@ export interface Store {
   getRunPhoto(photoId: string): Promise<{ runId: string; data: string } | null>;
   /** Uscite partite tra `from` e `to` (senza chat né foto), per la sfida del mese. */
   runsBetween(from: Date, to: Date): Promise<Run[]>;
+
+  // --- Tracking: "c'ero" e corse registrate ---
+
+  /** Dopo la partenza, un iscritto conferma che c'era (o che non c'era). */
+  setCheckin(runId: string, runnerId: string, present: boolean): Promise<StoreResult<Run>>;
+  /**
+   * Salva una corsa registrata. Se è partita vicino all'orario di un'uscita a cui ero iscritto,
+   * la collega a quell'uscita e conferma il "c'ero".
+   */
+  addActivity(runnerId: string, input: ActivityInput): Promise<StoreResult<Activity>>;
+  /** Le mie corse, dalla più recente. */
+  listActivities(runnerId: string): Promise<Activity[]>;
+  deleteActivity(runnerId: string, activityId: string): Promise<StoreResult<null>>;
 
   /** Vero se il runner esiste e non appartiene a nessun account (runner di esempio). */
   isDemoRunner(runnerId: string): Promise<boolean>;
