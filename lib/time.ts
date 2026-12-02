@@ -97,3 +97,10 @@ export function formatStamp(iso: string, now = new Date()): string {
   const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
   return sameDay ? formatTime(iso) : `${formatDayShort(iso)}, ${formatTime(iso)}`;
 }
+
+/** "02.12.26": data compatta di Milano, per le card. */
+export function shortDate(iso: string): string {
+  const p = romeParts(new Date(iso));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(p.day)}.${two(p.month)}.${two(p.year % 100)}`;
+}

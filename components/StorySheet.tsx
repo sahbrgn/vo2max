@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadImage } from "../lib/image";
-import { drawStory, storyFile, type StoryContent } from "../lib/storyCard";
+import { STORY_TEMPLATES, drawStory, storyFile, type StoryContent, type StoryTemplate } from "../lib/storyCard";
 import { Icon } from "./Icon";
 
 /** Anteprima della card per le storie di Instagram, con scelta della foto di sfondo. */
@@ -20,6 +20,24 @@ export function StorySheet({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [bg, setBg] = useState<string | null>(photos[0] ?? null);
+  const [template, setTemplate] = useState<StoryTemplate>(() => {
+    try {
+      const saved = localStorage.getItem("nafas.story.template") as StoryTemplate | null;
+      return STORY_TEMPLATES.some((t) => t.id === saved) ? saved! : "classica";
+    } catch {
+      return "classica";
+    }
+  });
+  const sticker = template === "sticker";
+
+  function pickTemplate(t: StoryTemplate) {
+    setTemplate(t);
+    try {
+      localStorage.setItem("nafas.story.template", t);
+    } catch {
+      /* va bene anche senza */
+    }
+  }
   const [ready, setReady] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -29,14 +47,28 @@ export function StorySheet({
     (async () => {
       const photo = bg ? await loadImage(bg).catch(() => null) : null;
       if (!alive || !canvas.current) return;
-      await drawStory(canvas.current, { ...content, photo });
+      await drawStory(canvas.current, { ...content, photo }, template);
       if (alive) setReady(true);
     })();
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bg, JSON.stringify(content)]);
+  }, [bg, template, JSON.stringify(content)]);
+
+  /** Lo sticker si incolla su Instagram sopra una propria foto o video. */
+  async function copySticker() {
+    if (!canvas.current) return;
+    setMsg(null);
+    try {
+      const file = await storyFile(canvas.current, fileName);
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
+      setMsg("Sticker copiato: su Instagram apri una storia con la tua foto e incollalo.");
+    } catch {
+      download();
+      setMsg("Sticker salvato: aggiungilo alla storia dal rullino, sopra la tua foto.");
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -79,10 +111,23 @@ export function StorySheet({
             <Icon name="close" size={20} />
           </button>
         </div>
-        <div className={`story-preview ${ready ? "" : "loading"}`}>
+        <div className="story-templates" role="radiogroup" aria-label="Modello">
+          {STORY_TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              className={`chip ${template === t.id ? "on" : ""}`}
+              role="radio"
+              aria-checked={template === t.id}
+              onClick={() => pickTemplate(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className={`story-preview ${ready ? "" : "loading"} ${sticker ? "sticker" : ""}`}>
           <canvas ref={canvas} width={1080} height={1920} aria-label="Anteprima della card" role="img" />
         </div>
-        {photos.length > 0 && (
+        {photos.length > 0 && !sticker && (
           <div className="story-bgs" role="radiogroup" aria-label="Sfondo">
             <button className={`story-bg none ${bg === null ? "on" : ""}`} role="radio" aria-checked={bg === null} onClick={() => setBg(null)}>
               Nero
@@ -96,9 +141,15 @@ export function StorySheet({
           </div>
         )}
         <div className="story-actions">
-          <button className="btn btn-primary btn-lg btn-block" onClick={share} disabled={!ready}>
-            <Icon name="share" size={20} /> Condividi nelle storie
-          </button>
+          {sticker ? (
+            <button className="btn btn-primary btn-lg btn-block" onClick={copySticker} disabled={!ready}>
+              <Icon name="share" size={20} /> Copia lo sticker
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-lg btn-block" onClick={share} disabled={!ready}>
+              <Icon name="share" size={20} /> Condividi nelle storie
+            </button>
+          )}
           <button className="btn btn-block" onClick={() => download()} disabled={!ready}>
             Scarica l&apos;immagine
           </button>

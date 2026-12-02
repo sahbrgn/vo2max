@@ -9,7 +9,7 @@ import { formatKm } from "../../../lib/geo";
 import { distanceFromHome, isFull, paceFit, targetPace } from "../../../lib/match";
 import { getMeetingPoint, meetingPointPlace } from "../../../lib/milano";
 import { estimatedMinutes, formatDuration, formatPace } from "../../../lib/pace";
-import { TZ, formatDayShort, formatStamp, formatTime } from "../../../lib/time";
+import { TZ, formatDayShort, formatStamp, formatTime, shortDate } from "../../../lib/time";
 import { endTime } from "../../../lib/ui";
 import { Avatar } from "../../../components/Avatar";
 import { MessageMenu } from "../../../components/MessageMenu";
@@ -445,6 +445,16 @@ export default function RunPage() {
           content={{
             kicker: `${RUN_TYPE_LABEL[run.type]} · ${dayLong}`,
             title: run.title,
+            date: shortDate(run.startsAt),
+            big: { value: String(run.distanceKm).replace(".", ","), unit: "km" },
+            rows: [
+              ["Distanza", `${String(run.distanceKm).replace(".", ",")} km`],
+              ["Ritmo", `${formatPace(run.paceMin)}–${formatPace(run.paceMax)} /km`],
+              ["Partenza", formatTime(run.startsAt)],
+              ["Ritrovo", mp?.name ?? ""],
+              ["Runner", String(run.participants.length)],
+              ...((run.cheers?.length ?? 0) > 0 ? [["Applausi", String(run.cheers!.length)] as [string, string]] : []),
+            ],
             stats: [
               { value: String(run.distanceKm).replace(".", ","), label: "km" },
               { value: String(run.participants.length), label: run.participants.length === 1 ? "runner" : "runner insieme" },

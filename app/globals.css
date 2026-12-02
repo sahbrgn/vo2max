@@ -2501,7 +2501,7 @@ details.more summary::-webkit-details-marker {
 
 /* Card per le storie */
 .story-preview {
-  width: min(62vw, 260px, calc((88vh - 290px) * 9 / 16));
+  width: min(62vw, 260px, calc((88vh - 340px) * 9 / 16));
   margin: 4px auto 0;
   aspect-ratio: 9 / 16;
   border-radius: 16px;
@@ -2687,4 +2687,19 @@ details.more summary::-webkit-details-marker {
 @media (prefers-reduced-motion: reduce) {
   .cheer-btn.on svg { animation: none; }
   .challenge-bar i { transition: none; }
+}
+.story-templates {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -18px 12px;
+  padding: 2px 18px;
+  scrollbar-width: none;
+}
+.story-templates .chip {
+  flex: none;
+}
+/* Lo sticker è trasparente: scacchiera per far capire cosa resta della foto */
+.story-preview.sticker {
+  background: repeating-conic-gradient(#3a3a3e 0% 25%, #232326 0% 50%) 0 0 / 22px 22px;
 }

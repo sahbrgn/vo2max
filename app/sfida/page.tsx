@@ -8,6 +8,7 @@ import { fmtKm, ordinal, useChallenge } from "../../components/ChallengeCard";
 import { Icon } from "../../components/Icon";
 import { StorySheet } from "../../components/StorySheet";
 import { getNeighborhood } from "../../lib/milano";
+import { shortDate } from "../../lib/time";
 
 export default function ChallengePage() {
   const router = useRouter();
@@ -139,6 +140,15 @@ export default function ChallengePage() {
             kicker: `Sfida di ${c.label}`,
             title: `${fmtKm(c.km)} km corsi insieme`,
             progress: c.km / c.goalKm,
+            date: shortDate(new Date().toISOString()),
+            big: { value: fmtKm(c.km), unit: "km" },
+            rows: [
+              ["Sfida", c.label],
+              ["Km insieme", `${fmtKm(c.km)} / ${fmtKm(c.goalKm)}`],
+              ["Uscite", String(c.runs)],
+              ["Runner", String(c.runners)],
+              ...c.zones.slice(0, 3).map((z, i) => [`${i + 1}ª zona`, `${z.name.split(" /")[0]} ${fmtKm(z.km)} km`] as [string, string]),
+            ],
             stats: [
               { value: String(c.runs), label: c.runs === 1 ? "uscita" : "uscite" },
               { value: String(c.runners), label: "runner" },
