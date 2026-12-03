@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AppStateProvider } from "../components/AppState";
 import { BottomNav } from "../components/BottomNav";
+import { Guide } from "../components/Guide";
 import { ServiceWorker } from "../components/ServiceWorker";
 import { Splash } from "../components/Splash";
 import { Welcome } from "../components/Welcome";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppStateProvider>
           <main className="page">{children}</main>
           <BottomNav />
+          <Guide />
           <Welcome />
         </AppStateProvider>
         <Splash />

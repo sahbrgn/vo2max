@@ -3792,3 +3792,114 @@ details.more summary::-webkit-details-marker {
   flex-direction: column;
   gap: 3px;
 }
+
+/* --- Guida: l'omina dice il prossimo passo --- */
+.guide {
+  position: fixed;
+  z-index: 49;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  width: min(608px, calc(100% - 32px));
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: 10px;
+  animation: guide-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+.guide-omina {
+  flex: 0 0 66px;
+  height: 110px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.guide-omina video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.guide-omina .omino {
+  margin-bottom: 4px;
+}
+.guide-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 6px 18px;
+  padding: 12px 36px 12px 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.guide-n {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.guide-cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.guide-close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.guide.is-cheer .guide-bubble {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.guide.is-cheer .guide-close {
+  color: var(--on-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide {
+    animation: none;
+  }
+}
+.has-guide .page {
+  padding-bottom: calc(250px + env(safe-area-inset-bottom));
+}
