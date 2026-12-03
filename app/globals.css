@@ -3903,3 +3903,42 @@ details.more summary::-webkit-details-marker {
 .has-guide .page {
   padding-bottom: calc(250px + env(safe-area-inset-bottom));
 }
+.guide-voice {
+  display: contents;
+}
+.guide-mute {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.guide.is-cheer .guide-mute {
+  color: var(--on-accent);
+}
+.guide-listen {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.guide-bubble {
+  min-height: 74px;
+}

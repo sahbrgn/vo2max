@@ -11,6 +11,8 @@ import { Omino } from "./Welcome";
 const OFF_KEY = "nafas.guida.off";
 const LAST_KEY = "nafas.guida.passo";
 const TIP_KEY = (k: string) => `nafas.guida.tip.${k}`;
+const SAID_KEY = (k: string) => `nafas.guida.detto.${k}`;
+const MUTE_KEY = "nafas.guida.muto";
 
 const get = (k: string) => {
   try {
@@ -27,7 +29,7 @@ const set = (k: string, v: string) => {
   }
 };
 
-type Gesture = "indica" | "ok";
+type Gesture = "indica" | "ok" | "parla";
 
 /** L'omina che indica o fa il pollice in su. Senza video, quella disegnata. */
 function Mini({ gesture }: { gesture: Gesture }) {
@@ -92,18 +94,58 @@ export function Guide() {
   }, [stepId, off]);
 
   const tip = GUIDE_TIPS.find((t) => t.match(path));
-  const visible = useRef(false);
+  const showTip = !!tip && !!me && !tipSeen[tip.key] && get(TIP_KEY(tip.key)) !== "1";
+  // Dove c'è una barra fissa in basso (scheda uscita, creazione) la guida non copre i bottoni.
+  const routeHidden = /^\/(uscite|gruppi|gare|eventi)\/[^/]+/.test(path) || path.startsWith("/nuova") || path.startsWith("/accedi");
+  const mode: "cheer" | "tip" | "step" | null =
+    !ready || off || stepId === undefined || routeHidden ? null : cheer ? "cheer" : showTip ? "tip" : step ? "step" : null;
+  // Quale frase dice l'omina (file in /public/guida).
+  const voiceKey = mode === "cheer" ? (step ? "fatto" : "fine") : mode === "tip" ? tip!.key : mode === "step" ? step!.id : null;
+
   // Spazio in fondo alla pagina finché il fumetto è aperto, così non copre l'ultima card.
   useEffect(() => {
-    document.body.classList.toggle("has-guide", visible.current);
-  });
-  useEffect(() => () => document.body.classList.remove("has-guide"), []);
-  const showTip = !!tip && !!me && !tipSeen[tip.key] && get(TIP_KEY(tip.key)) !== "1";
+    document.body.classList.toggle("has-guide", !!mode);
+    return () => document.body.classList.remove("has-guide");
+  }, [mode]);
 
-  visible.current = false;
-  if (!ready || off || stepId === undefined) return null;
-  // Dove c'è una barra fissa in basso (scheda uscita, creazione) la guida non copre i bottoni.
-  if (/^\/(uscite|gruppi|gare|eventi)\/[^/]+/.test(path) || path.startsWith("/nuova") || path.startsWith("/accedi")) return null;
+  // La voce: ogni frase una volta sola. Se il telefono blocca l'audio, compare "Ascolta".
+  const [muted, setMuted] = useState(false);
+  const [needTap, setNeedTap] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => setMuted(get(MUTE_KEY) === "1"), []);
+  useEffect(() => {
+    setNeedTap(false);
+    if (!voiceKey || muted || get(SAID_KEY(voiceKey)) === "1") return;
+    const a = new Audio(`/guida/${voiceKey}.mp3`);
+    audio.current = a;
+    const t = setTimeout(() => {
+      a.play()
+        .then(() => set(SAID_KEY(voiceKey), "1"))
+        .catch(() => setNeedTap(true));
+    }, 500);
+    return () => {
+      clearTimeout(t);
+      a.pause();
+    };
+  }, [voiceKey, muted]);
+
+  function listen() {
+    if (!voiceKey) return;
+    audio.current?.pause();
+    const a = new Audio(`/guida/${voiceKey}.mp3`);
+    audio.current = a;
+    a.play().catch(() => {});
+    set(SAID_KEY(voiceKey), "1");
+    setNeedTap(false);
+  }
+  function toggleMute() {
+    const m = !muted;
+    set(MUTE_KEY, m ? "1" : "0");
+    if (m) audio.current?.pause();
+    setMuted(m);
+  }
+
+  if (!mode) return null;
 
   function closeAll() {
     set(OFF_KEY, "1");
@@ -118,11 +160,12 @@ export function Guide() {
   let body: React.ReactNode;
   let gesture: Gesture = "indica";
   let onClose = closeAll;
-  if (cheer) {
+  if (mode === "cheer") {
     gesture = "ok";
     body = <p className="flush">{step ? "Fatto! Ecco il prossimo passo." : "Fatto tutto: adesso sei del club. Buone corse!"}</p>;
-  } else if (showTip) {
+  } else if (mode === "tip") {
     onClose = closeTip;
+    gesture = "parla";
     body = (
       <>
         <p className="flush">{tip!.text}</p>
@@ -131,37 +174,43 @@ export function Guide() {
         </button>
       </>
     );
-  } else if (step && !(step.href === path)) {
+  } else if (step!.href !== path) {
     body = (
       <>
         <small className="guide-n">
-          Passo {step.n} di {GUIDE_STEPS}
+          Passo {step!.n} di {GUIDE_STEPS}
         </small>
-        <p className="flush">{step.text}</p>
-        <Link href={step.href} className="guide-cta">
-          {step.cta} <Icon name="next" size={16} />
+        <p className="flush">{step!.text}</p>
+        <Link href={step!.href} className="guide-cta">
+          {step!.cta} <Icon name="next" size={16} />
         </Link>
       </>
     );
-  } else if (step) {
+  } else {
     body = (
       <>
         <small className="guide-n">
-          Passo {step.n} di {GUIDE_STEPS}
+          Passo {step!.n} di {GUIDE_STEPS}
         </small>
-        <p className="flush">{step.text}</p>
+        <p className="flush">{step!.text}</p>
       </>
     );
-  } else {
-    return null;
   }
-
-  visible.current = true;
   return (
-    <aside className={`guide ${cheer ? "is-cheer" : ""}`} aria-live="polite">
-      <Mini key={`${gesture}-${showTip ? tip!.key : (step?.id ?? "fine")}`} gesture={gesture} />
+    <aside className={`guide ${mode === "cheer" ? "is-cheer" : ""}`} aria-live="polite">
+      <Mini key={`${gesture}-${voiceKey}`} gesture={gesture} />
       <div className="guide-bubble">
         {body}
+        <div className="guide-voice">
+          {needTap && !muted && (
+            <button type="button" className="guide-listen" onClick={listen}>
+              <Icon name="sound" size={15} /> Ascolta
+            </button>
+          )}
+          <button type="button" className="guide-mute" onClick={toggleMute} aria-label={muted ? "Attiva la voce" : "Togli la voce"} aria-pressed={muted}>
+            <Icon name={muted ? "mute" : "sound"} size={16} />
+          </button>
+        </div>
         <button type="button" className="guide-close" onClick={onClose} aria-label={onClose === closeTip ? "Chiudi il consiglio" : "Chiudi la guida"}>
           <Icon name="close" size={16} />
         </button>
