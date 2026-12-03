@@ -15,6 +15,8 @@ import { SAFETY_ICON, SAFETY_LABEL, safetyTags } from "../lib/safety";
 import { seriesLabel } from "../lib/series";
 import { WeatherChip } from "./Weather";
 import { ReactionSummary } from "./Reactions";
+import { BuddyLine } from "./Buddies";
+import { useApp } from "./AppState";
 
 /** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
 export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
@@ -22,6 +24,7 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
   const fit = me ? paceFit(me, run) : null;
   const dist = me ? distanceFromHome(me, run) : null;
   const free = run.maxParticipants - run.participants.length;
+  const { runners } = useApp();
   const city = mp && mp.city !== "Milano" && !mp.name.includes(mp.city) ? ` (${mp.city})` : "";
 
   return (
@@ -51,8 +54,13 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
           {me && me.dreamId === run.forRace && " · il tuo sogno"}
         </p>
       )}
-      {(safetyTags(run).length > 0 || run.seriesId) && (
+      {(safetyTags(run).length > 0 || run.seriesId || run.paceGroups) && (
         <div className="safety-tags">
+          {run.paceGroups && (
+            <span className="safety-tag">
+              <Icon name="gauge" size={13} /> {run.paceGroups.length} gruppi di ritmo
+            </span>
+          )}
           {seriesLabel(run) && (
             <span className="safety-tag">
               <Icon name="repeat" size={13} /> {seriesLabel(run)}
@@ -72,6 +80,7 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
         {dist != null && ` · ${formatKm(dist)} da casa`}
         <ReactionSummary run={run} />
       </p>
+      <BuddyLine run={run} me={me} runners={runners} />
       <div className="stats3">
         <div className="stat">
           <span>Distanza</span>

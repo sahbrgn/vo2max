@@ -15,6 +15,7 @@ import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
 import { getMeetingPoint, getNeighborhood } from "../lib/milano";
 import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
+import { fixedRuns, joinedAll, seriesLabel } from "../lib/series";
 import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, type QuickFilter } from "../lib/ui";
 
 export default function HomePage() {
@@ -39,6 +40,7 @@ export default function HomePage() {
       .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
       .slice(0, 3);
   }, [runs, me]);
+  const fixed = useMemo(() => fixedRuns(runs), [runs]);
   const recommended = useMemo(() => (me ? recommendRuns(runs, me, new Date(), 2) : []), [runs, me]);
   const advancedCount = countAdvanced(advanced);
   const showRecommended = recommended.length > 0 && quick === "tutte" && advancedCount === 0;
@@ -122,6 +124,36 @@ export default function HomePage() {
                 </b>
                 <span>{r.title}</span>
                 <small>{getMeetingPoint(r.meetingPoint)?.name}</small>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {fixed.length > 0 && quick === "tutte" && advancedCount === 0 && (
+        <section className="section">
+          <div className="section-title">
+            <h2>Uscite fisse</h2>
+            <Link href="/fisse" className="small">
+              Tutte
+            </Link>
+          </div>
+          <div className="mini-list">
+            {fixed.map((f) => (
+              <Link key={f.seriesId} href={`/uscite/${f.next.id}`} className="mini">
+                <b>
+                  {seriesLabel(f.next)} · {formatTime(f.next.startsAt)}
+                </b>
+                <span>{f.next.title}</span>
+                <small>
+                  {joinedAll(f, me?.id) ? (
+                    <>
+                      <Icon name="check" size={14} /> Iscritto a tutte
+                    </>
+                  ) : (
+                    getMeetingPoint(f.next.meetingPoint)?.name
+                  )}
+                </small>
               </Link>
             ))}
           </div>

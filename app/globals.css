@@ -3135,3 +3135,149 @@ details.more summary::-webkit-details-marker {
   position: relative;
   z-index: 2;
 }
+
+/* --- Fase 7: compagni di corsa, uscite fisse, gruppi di ritmo --- */
+.avatar-stack {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.avatar-stack > * {
+  border: 2px solid var(--surface);
+}
+.avatar-stack > * + * {
+  margin-left: -8px;
+}
+.buddy-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.buddies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.buddy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 12px 4px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.buddy b {
+  font-size: 0.9rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buddy small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.pace-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pace-group {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pace-group:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.pace-group.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pace-group.on .avatar-stack > * {
+  border-color: var(--accent);
+}
+.pace-group.on .muted {
+  color: inherit;
+  opacity: 0.7;
+}
+.pace-group-pace b {
+  font-size: 1.15rem;
+}
+.pace-group-pace small {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+.pace-group-people {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pace-group-people .avatar-stack > * {
+  border-color: var(--surface-2);
+}
+.pace-group-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.fixed-run h3 {
+  margin: 4px 0 6px;
+}
+.fixed-run .place {
+  margin: 8px 0 4px;
+}
+.fixed-when {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.fixed-when span {
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.series-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.series-join.compact {
+  margin-top: 8px;
+}
+.group-paces {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.group-pace {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.group-pace > .field {
+  flex: 1;
+}
+.group-pace .icon-btn {
+  margin-bottom: 6px;
+}

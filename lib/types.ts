@@ -83,6 +83,10 @@ export interface Run {
   checkins?: Checkin[];
   /** Reazioni (emoji) di chiunque, come su Slack. */
   reactions?: Reaction[];
+  /** Sottogruppi per ritmo (secondi al km, dal più veloce): stesso ritrovo, gruppi diversi. */
+  paceGroups?: number[];
+  /** Il gruppo scelto da ogni iscritto. Chi non sceglie va nel gruppo più vicino al suo ritmo. */
+  paceChoices?: PaceChoice[];
   messages: Message[];
   createdAt: string;
 }
@@ -91,6 +95,12 @@ export interface Run {
 export interface Cheer {
   from: string;
   to: string;
+}
+
+/** Il sottogruppo di ritmo scelto da un iscritto. */
+export interface PaceChoice {
+  runnerId: string;
+  pace: number;
 }
 
 /** Una reazione e chi l'ha messa. */

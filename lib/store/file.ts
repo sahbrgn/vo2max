@@ -619,6 +619,7 @@ export class FileStore implements Store {
             participants: r.participants.filter((p) => p !== rid),
             ...(r.waitlist ? { waitlist: r.waitlist.filter((w) => w !== rid) } : {}),
             messages: r.messages.filter((m) => m.authorId !== rid),
+            ...(r.paceChoices ? { paceChoices: r.paceChoices.filter((c) => c.runnerId !== rid) } : {}),
           }));
         db.groupMembers = db.groupMembers.filter((m) => m.runnerId !== rid);
         db.groupMessages = db.groupMessages.filter((m) => m.authorId !== rid);
@@ -709,6 +710,18 @@ export class FileStore implements Store {
       if (db.blocks.some((b) => b.blockerId === run.organizerId && b.blockedId === runnerId)) return ERR.blockedByOrganizer();
       db.reactions = db.reactions.filter((r) => !(r.runId === runId && r.runnerId === runnerId && r.emoji === emoji));
       if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
+      return ok(this.withExtras(db, run));
+    });
+  }
+
+  async setPaceGroup(runId: string, runnerId: string, pace: number) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) < new Date()) return ERR.started();
+      if (!run.participants.includes(runnerId)) return ERR.joinFirst();
+      if (!(run.paceGroups ?? []).includes(pace)) return ERR.badPaceGroup();
+      run.paceChoices = [...(run.paceChoices ?? []).filter((c) => c.runnerId !== runnerId), { runnerId, pace }];
       return ok(this.withExtras(db, run));
     });
   }

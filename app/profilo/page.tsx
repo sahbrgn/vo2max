@@ -13,6 +13,7 @@ import { ZoneSelect } from "../../components/ZoneSelect";
 import { NotifyBox } from "../../components/NotifyBox";
 import { MyRuns } from "../../components/MyRuns";
 import { BadgesBox } from "../../components/BadgesBox";
+import { BuddiesBox } from "../../components/Buddies";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
@@ -64,6 +65,7 @@ function Profile() {
             </p>
           )}
           {me && <BadgesBox />}
+          {me && <BuddiesBox me={me} runners={runners} />}
           {me && <MyRuns />}
           <ProfileForm me={me} next={next} />
           {me && <NotifyBox />}

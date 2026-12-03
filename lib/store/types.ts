@@ -36,6 +36,9 @@ export const ERR = {
   photoNotFound: () => fail("Foto non trovata.", 404),
   notPhotoOwner: () => fail("Puoi togliere solo le tue foto (o tutte, se organizzi).", 403),
   notJoined: () => fail("Non eri iscritto a questa uscita.", 403),
+  joinFirst: () => fail("Iscriviti all'uscita per scegliere il gruppo.", 403),
+  badPaceGroup: () => fail("Gruppo di ritmo non valido.", 400),
+  seriesNotFound: () => fail("Uscita fissa non trovata.", 404),
   cantReact: () => fail("Puoi reagire solo nelle chat in cui puoi scrivere.", 403),
   duplicateActivity: () => fail("Hai già caricato questa corsa.", 409),
   activityNotFound: () => fail("Corsa non trovata.", 404),
@@ -165,6 +168,9 @@ export interface Store {
 
   /** Reazione a un messaggio della chat di un'uscita (iscritti) o di un gruppo (membri). */
   setMessageReaction(messageId: string, runnerId: string, emoji: string, on: boolean): Promise<StoreResult<null>>;
+
+  /** Un iscritto sceglie il suo sottogruppo di ritmo, prima della partenza. */
+  setPaceGroup(runId: string, runnerId: string, pace: number): Promise<StoreResult<Run>>;
 
   // --- Fase 6: promemoria dopo la corsa, inviti, badge ---
 

@@ -16,7 +16,10 @@ import { Avatar } from "../../../components/Avatar";
 import { MessageMenu } from "../../../components/MessageMenu";
 import { getDream } from "../../../lib/dreams";
 import { WeatherRow } from "../../../components/Weather";
-import { nextInSeries, seriesLabel, waitPosition } from "../../../lib/series";
+import { fixedRuns, nextInSeries, seriesLabel, waitPosition } from "../../../lib/series";
+import { PaceGroupsBox } from "../../../components/PaceGroupsBox";
+import { SeriesJoin } from "../../../components/FixedRuns";
+import { BuddyLine } from "../../../components/Buddies";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 import { AfterRun, photoUrl } from "../../../components/AfterRun";
@@ -95,6 +98,7 @@ export default function RunPage() {
   const waiting = waitPosition(run, me?.id);
   const waitCount = run.waitlist?.length ?? 0;
   const nextDates = nextInSeries(runs, run);
+  const fixed = run.seriesId && !past ? fixedRuns(runs).find((f) => f.seriesId === run.seriesId) : undefined;
   const sweep = (take: boolean) => act(() => call<Run>(`/api/runs/${run.id}/sweeper`, { take }));
   const sweeper = run.sweeperId ? runners.get(run.sweeperId) : undefined;
   const tags = safetyTags(run);
@@ -295,6 +299,7 @@ export default function RunPage() {
                 ) : (
                   <small>È l&apos;ultima data della serie</small>
                 )}
+                {fixed && fixed.upcoming.length > 1 && <SeriesJoin f={fixed} me={me} compact />}
               </div>
             </div>
           )}
@@ -313,6 +318,8 @@ export default function RunPage() {
           </span>
         </p>
       )}
+
+      <PaceGroupsBox run={run} me={me} runners={runners} />
 
       {run.womenOnly && (
         <p className="note" style={{ marginTop: 12 }}>
@@ -380,6 +387,7 @@ export default function RunPage() {
           </div>
           <div>
             <b>{who || "Nessun iscritto"}</b>
+            <BuddyLine run={run} me={me} runners={runners} />
             <div className="small" style={{ color: free <= 2 ? "var(--warn)" : "var(--ok)" }}>
               {free <= 0 ? "Al completo" : `${free} ${free === 1 ? "posto libero" : "posti liberi"} su ${run.maxParticipants}`}
               {waitCount > 0 && ` · ${waitCount} in lista d'attesa`}

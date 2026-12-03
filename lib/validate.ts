@@ -41,6 +41,18 @@ export function validateRunner(body: Record<string, unknown>): Result<RunnerInpu
   };
 }
 
+/** Al massimo quanti sottogruppi di ritmo in un'uscita. */
+export const MAX_PACE_GROUPS = 4;
+
+/** undefined = nessun sottogruppo; null = valore non valido. Restituisce i ritmi dal più veloce. */
+export function parsePaceGroups(v: unknown): number[] | undefined | null {
+  if (v === undefined || v === null || (Array.isArray(v) && v.length === 0)) return undefined;
+  if (!Array.isArray(v) || !v.every(isPace)) return null;
+  const paces = [...new Set(v as number[])].sort((a, b) => a - b);
+  if (paces.length !== v.length || paces.length < 2 || paces.length > MAX_PACE_GROUPS) return null;
+  return paces;
+}
+
 export type RunInput = RunFields & {
   /** Ripeti ogni settimana per questo numero di settimane (0 o assente = una volta). */
   repeatWeeks?: number;
@@ -62,6 +74,7 @@ type RunFields = Pick<
   | "beginner"
   | "noDrop"
   | "meetingDetail"
+  | "paceGroups"
 >;
 
 export function validateRun(body: Record<string, unknown>, now = new Date()): Result<RunInput> {
@@ -75,6 +88,10 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
   if (!getMeetingPoint(meetingPoint)) return { ok: false, error: "Scegli un punto di ritrovo." };
   const distanceKm = Number(body.distanceKm);
   if (!(distanceKm >= 1 && distanceKm <= 50)) return { ok: false, error: "La distanza deve essere tra 1 e 50 km." };
+  const groups = parsePaceGroups(body.paceGroups);
+  if (groups === null) return { ok: false, error: `Gruppi di ritmo non validi: da 2 a ${MAX_PACE_GROUPS}, diversi tra loro.` };
+  // Con i sottogruppi la fascia dell'uscita va dal gruppo più veloce al più lento.
+  if (groups) [body.paceMin, body.paceMax] = [groups[0], groups[groups.length - 1]];
   if (!isPace(body.paceMin) || !isPace(body.paceMax)) return { ok: false, error: "Ritmi del gruppo non validi." };
   if (body.paceMin > body.paceMax)
     return { ok: false, error: "Il ritmo più veloce deve venire prima di quello più lento." };
@@ -101,6 +118,7 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
       // Le uscite per principianti hanno sempre il badge "Nessuno resta indietro".
       noDrop: body.noDrop === true || body.beginner === true,
       meetingDetail: str(body.meetingDetail, 140) || undefined,
+      paceGroups: groups,
       repeatWeeks: [4, 8, 12].includes(Number(body.repeatWeeks)) ? Number(body.repeatWeeks) : undefined,
     },
   };

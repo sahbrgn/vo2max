@@ -102,8 +102,11 @@ export function buildSeed(now = new Date()): Db {
       type: "easy",
       meetingPoint: "parco-nord",
       distanceKm: 10,
-      paceMin: 360,
+      paceMin: 330,
       paceMax: 390,
+      // Tre gruppi di ritmo, stesso ritrovo. Sara ha scelto il gruppo delle 6:00; gli altri vanno nel più vicino.
+      paceGroups: [330, 360, 390],
+      paceChoices: [{ runnerId: "u-sara", pace: 360 }],
       maxParticipants: 15,
       organizerId: "u-anna",
       participants: ["u-anna", "u-paolo", "u-sara"],
@@ -277,14 +280,16 @@ export function buildSeed(now = new Date()): Db {
     stella.maxParticipants = stella.participants.length;
     stella.waitlist = ["u-elena"];
   }
-  // Un'uscita che si ripete ogni settimana.
-  const weekly = runs.find((r) => r.title.includes("Biblioteca degli Alberi"));
-  if (weekly) {
+  // Uscite fisse: si ripetono ogni settimana.
+  for (const title of ["Biblioteca degli Alberi", "Easy 10 km a Parco Nord"]) {
+    const weekly = runs.find((r) => r.title.includes(title));
+    if (!weekly) continue;
     weekly.seriesId = weekly.id;
     for (const w of [1, 2, 3]) {
       const p = romeParts(new Date(weekly.startsAt));
+      const { paceChoices: _c, ...copy } = weekly;
       runs.push({
-        ...weekly,
+        ...copy,
         id: `${weekly.id}-w${w + 1}`,
         startsAt: fromRome(p.year, p.month, p.day + 7 * w, p.hour, p.minute).toISOString(),
         participants: [weekly.organizerId],
@@ -292,6 +297,7 @@ export function buildSeed(now = new Date()): Db {
       });
     }
   }
+
 
   // Uscite già fatte nei giorni scorsi: applausi tra chi c'era e km per la sfida del mese.
   const cheers = (pairs: [string, string][]) => pairs.map(([from, to]) => ({ from, to }));

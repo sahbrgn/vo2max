@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../components/AppState";
 import { Icon, type IconName } from "../../components/Icon";
 import { PaceInput } from "../../components/PaceInput";
+import { MAX_PACE_GROUPS } from "../../lib/validate";
 import { distanceKm, formatKm } from "../../lib/geo";
 import { targetPace } from "../../lib/match";
 import { MEETING_POINTS, getMeetingPoint, getNeighborhood, meetingPointDetail } from "../../lib/milano";
@@ -43,6 +44,8 @@ export default function NewRunPage() {
   const [forRace, setForRace] = useState<string | null>(null);
   const [meetingDetail, setMeetingDetail] = useState("");
   const [repeatWeeks, setRepeatWeeks] = useState(0);
+  // Sottogruppi per ritmo: null = un solo gruppo.
+  const [groups, setGroups] = useState<(number | null)[] | null>(null);
   const [beginner, setBeginner] = useState(false);
   const [noDrop, setNoDrop] = useState(false);
   const [womenOnly, setWomenOnly] = useState(false);
@@ -117,11 +120,22 @@ export default function NewRunPage() {
   const shownTitle = titleEdited ? title : autoTitle;
   const pastTime = startsAt != null && startsAt < now;
 
+  const groupPaces = groups ? (groups.filter((g) => g != null) as number[]).sort((a, b) => a - b) : null;
+  const groupsOk = !groups || (groupPaces!.length === groups.length && new Set(groupPaces).size === groups.length);
+  const fastest = groupPaces?.[0] ?? paceMin;
+  const slowest = groupPaces?.[groupPaces.length - 1] ?? paceMax;
+
+  function toggleGroups(on: boolean) {
+    if (!on) return setGroups(null);
+    const base = paceMin ?? 330;
+    setGroups([base, base + 30, base + 60]);
+  }
+
   const canNext = [
     !!type,
     !!startsAt && !pastTime,
     !!meetingPoint,
-    km >= 1 && paceMin != null && paceMax != null && paceMin <= paceMax,
+    km >= 1 && (groups ? groupsOk : paceMin != null && paceMax != null && paceMin <= paceMax),
     shownTitle.trim().length >= 3,
   ][step];
 
@@ -135,8 +149,9 @@ export default function NewRunPage() {
         startsAt: startsAt!.toISOString(),
         meetingPoint,
         distanceKm: km,
-        paceMin,
-        paceMax,
+        paceMin: fastest,
+        paceMax: slowest,
+        paceGroups: groupPaces ?? undefined,
         maxParticipants,
         description,
         forRace: forRace || undefined,
@@ -308,13 +323,50 @@ export default function NewRunPage() {
           </div>
           <div className="field">
             <span>Ritmo del gruppo</span>
-            <small>Abbiamo messo il tuo ritmo per questo allenamento: cambialo se vuoi.</small>
-            <div className="two-col">
-              <PaceInput label="Più veloce" value={paceMin} onChange={setPaceMin} />
-              <PaceInput label="Più lento" value={paceMax} onChange={setPaceMax} />
+            <div className="chips" role="radiogroup" aria-label="Gruppi">
+              <button className={`chip ${!groups ? "on" : ""}`} aria-pressed={!groups} onClick={() => toggleGroups(false)}>
+                Un gruppo
+              </button>
+              <button className={`chip ${groups ? "on" : ""}`} aria-pressed={!!groups} onClick={() => toggleGroups(true)}>
+                Più gruppi di ritmo
+              </button>
             </div>
-            {paceMin != null && paceMax != null && paceMin > paceMax && (
-              <small className="error-text">Il ritmo più veloce deve avere un tempo più basso.</small>
+            {!groups ? (
+              <>
+                <small>Abbiamo messo il tuo ritmo per questo allenamento: cambialo se vuoi.</small>
+                <div className="two-col">
+                  <PaceInput label="Più veloce" value={paceMin} onChange={setPaceMin} />
+                  <PaceInput label="Più lento" value={paceMax} onChange={setPaceMax} />
+                </div>
+                {paceMin != null && paceMax != null && paceMin > paceMax && (
+                  <small className="error-text">Il ritmo più veloce deve avere un tempo più basso.</small>
+                )}
+              </>
+            ) : (
+              <>
+                <small>Stesso ritrovo, ogni gruppo al suo ritmo. Chi si iscrive sceglie il suo.</small>
+                <div className="group-paces">
+                  {groups.map((g, i) => (
+                    <div key={i} className="group-pace">
+                      <PaceInput label={`Gruppo ${i + 1}`} value={g} onChange={(v) => setGroups(groups.map((x, j) => (j === i ? v : x)))} />
+                      {groups.length > 2 && (
+                        <button className="icon-btn" aria-label={`Togli il gruppo ${i + 1}`} onClick={() => setGroups(groups.filter((_, j) => j !== i))}>
+                          <Icon name="close" size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {groups.length < MAX_PACE_GROUPS && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => setGroups([...groups, (groupPaces?.[groupPaces.length - 1] ?? 330) + 30])}
+                  >
+                    <Icon name="plus" size={16} /> Aggiungi un gruppo
+                  </button>
+                )}
+                {!groupsOk && <small className="error-text">Ogni gruppo ha bisogno di un ritmo diverso.</small>}
+              </>
             )}
           </div>
           <div className="field">
@@ -346,8 +398,12 @@ export default function NewRunPage() {
               { ico: "pin" as IconName, t: mp?.name ?? "", s: mp ? meetingPointDetail(mp) : "", go: 2 },
               {
                 ico: "gauge" as IconName,
-                t: paceMin && paceMax ? `${formatPace(paceMin)}–${formatPace(paceMax)} al km` : "",
-                s: paceMin && paceMax ? `Durata stimata ${formatDuration(estimatedMinutes(km, paceMin, paceMax))} · max ${maxParticipants} persone` : "",
+                t: groupPaces
+                  ? `${groupPaces.length} gruppi: ${groupPaces.map(formatPace).join(" · ")} al km`
+                  : paceMin && paceMax
+                    ? `${formatPace(paceMin)}–${formatPace(paceMax)} al km`
+                    : "",
+                s: fastest && slowest ? `Durata stimata ${formatDuration(estimatedMinutes(km, fastest, slowest))} · max ${maxParticipants} persone` : "",
                 go: 3,
               },
             ].map((r) => (

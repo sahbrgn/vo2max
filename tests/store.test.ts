@@ -41,7 +41,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       const db = await store.getState();
       expect(db.runners.length).toBeGreaterThanOrEqual(10);
       const demo = db.runs.filter((r) => r.id.startsWith("demo-"));
-      expect(demo).toHaveLength(19);
+      expect(demo).toHaveLength(22);
       const naviglio = demo.find((r) => r.meetingPoint === "darsena" && new Date(r.startsAt) > new Date())!;
       expect(naviglio.participants[0]).toBe(naviglio.organizerId);
       expect(naviglio.messages).toHaveLength(2);
@@ -569,6 +569,30 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(single.ok && single.value.seriesId).toBeUndefined();
     });
 
+    it("gruppi di ritmo: salvati con la serie, sceglie solo chi è iscritto, tra i gruppi dell'uscita", async () => {
+      const db = await store.getState();
+      const nord = db.runs.find((r) => r.id.startsWith("demo-") && r.title.startsWith("Easy 10 km a Parco Nord") && !r.id.includes("-w"))!;
+      expect(nord.paceGroups).toEqual([330, 360, 390]);
+      expect(nord.paceChoices).toEqual([{ runnerId: "u-sara", pace: 360 }]);
+      expect(db.runs.filter((r) => r.seriesId === nord.id).every((r) => r.paceGroups?.join() === "330,360,390")).toBe(true);
+
+      const org = await store.saveRunner(undefined, runner("Gruppi"));
+      const created = await store.createRun(org.id, runInput({ paceMin: 300, paceMax: 360, paceGroups: [300, 330, 360], repeatWeeks: 4 }));
+      if (!created.ok) throw new Error(created.error);
+      expect(created.value.paceGroups).toEqual([300, 330, 360]);
+      const other = await store.saveRunner(undefined, runner("Altro"));
+      expect(await store.setPaceGroup(created.value.id, other.id, 330)).toMatchObject({ ok: false, status: 403 });
+      await store.setParticipation(created.value.id, other.id, "join");
+      expect(await store.setPaceGroup(created.value.id, other.id, 345)).toMatchObject({ ok: false, status: 400 });
+      const picked = await store.setPaceGroup(created.value.id, other.id, 330);
+      expect(picked.ok && picked.value.paceChoices).toEqual([{ runnerId: other.id, pace: 330 }]);
+      const changed = await store.setPaceGroup(created.value.id, other.id, 360);
+      expect(changed.ok && changed.value.paceChoices).toEqual([{ runnerId: other.id, pace: 360 }]);
+      expect(await store.setPaceGroup("nessuna", other.id, 330)).toMatchObject({ ok: false, status: 404 });
+      const single = await store.createRun(org.id, runInput());
+      expect(single.ok && single.value.paceGroups).toBeUndefined();
+    });
+
     it("notifiche: abbonamenti, preferenze e promemoria una volta sola", async () => {
       const me = await store.saveRunner(undefined, runner("Notifiche"));
       expect(await store.getNotifyPrefs(me.id)).toEqual({ zone: true, dream: true, reminder: true, devices: 0 });
@@ -644,7 +668,7 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       await store.seed(buildSeed());
       const db = await store.getState();
       expect(db.runs.some((r) => r.id === created.value.id)).toBe(true);
-      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(19);
+      expect(db.runs.filter((r) => r.id.startsWith("demo-"))).toHaveLength(22);
     });
   });
 }
@@ -662,7 +686,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

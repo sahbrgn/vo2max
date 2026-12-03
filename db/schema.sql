@@ -262,6 +262,16 @@ create table if not exists message_reactions (
   primary key (message_id, runner_id, emoji)
 );
 
+-- Fase 7: sottogruppi per ritmo (stesso ritrovo, gruppi a ritmi diversi).
+alter table runs add column if not exists pace_groups integer[];
+create table if not exists run_pace_choices (
+  run_id    text not null references runs (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  pace      integer not null,
+  primary key (run_id, runner_id)
+);
+
+alter table run_pace_choices enable row level security;
 alter table run_cheers enable row level security;
 alter table run_photos enable row level security;
 alter table run_checkins enable row level security;

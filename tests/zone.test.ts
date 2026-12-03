@@ -104,7 +104,7 @@ describe("ritrovi e filtro per zona", () => {
     const milano = filterRuns(runs, { now, area: "milano", includeFull: true });
     const fuori = filterRuns(runs, { now, area: "hinterland", includeFull: true });
     expect(milano.length + fuori.length).toBe(runs.length);
-    expect(fuori.map((r) => r.meetingPoint).sort()).toEqual(["idroscalo", "parco-monza", "parco-nord"]);
+    expect([...new Set(fuori.map((r) => r.meetingPoint))].sort()).toEqual(["idroscalo", "parco-monza", "parco-nord"]);
   });
 });
 
