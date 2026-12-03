@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { buildSeed } from "../seed";
 import { DUPLICATE_MS, matchRun, type ActivityInput } from "../activity";
+import { groupReactions } from "../reactions";
 import { DEFAULT_NOTIFY, type Activity, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
@@ -82,10 +83,11 @@ interface FileDb {
   checkins: { runId: string; runnerId: string; present: boolean; at: string }[];
   activities: Activity[];
   followedUp: string[];
+  reactions: { runId: string; runnerId: string; emoji: string; at: string }[];
   invitedBy: Record<string, string>;
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {} };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -143,7 +145,14 @@ export class FileStore implements Store {
     const cheers = db.cheers.filter((c) => c.runId === run.id).map(({ from, to }) => ({ from, to }));
     const photos = db.runPhotos.filter((p) => p.runId === run.id).map(({ id, authorId, at }) => ({ id, authorId, at }));
     const checkins = db.checkins.filter((c) => c.runId === run.id).map(({ runnerId, present }) => ({ runnerId, present }));
-    return { ...run, ...(cheers.length ? { cheers } : {}), ...(photos.length ? { photos } : {}), ...(checkins.length ? { checkins } : {}) };
+    const reactions = groupReactions(db.reactions.filter((r) => r.runId === run.id));
+    return {
+      ...run,
+      ...(cheers.length ? { cheers } : {}),
+      ...(photos.length ? { photos } : {}),
+      ...(checkins.length ? { checkins } : {}),
+      ...(reactions.length ? { reactions } : {}),
+    };
   }
 
   // --- Applausi, foto delle uscite, sfida del mese ---
@@ -321,6 +330,7 @@ export class FileStore implements Store {
       db.cheers = db.cheers.filter((c) => !ids.has(c.runId));
       db.runPhotos = db.runPhotos.filter((p) => !ids.has(p.runId));
       db.checkins = db.checkins.filter((c) => !ids.has(c.runId));
+      db.reactions = db.reactions.filter((r) => !ids.has(r.runId));
       for (const a of db.activities) if (a.runId && ids.has(a.runId)) delete a.runId;
       return ok(gone);
     });
@@ -613,6 +623,7 @@ export class FileStore implements Store {
         db.cheers = db.cheers.filter((c) => c.from !== rid && c.to !== rid && gone.has(c.runId));
         db.runPhotos = db.runPhotos.filter((p) => p.authorId !== rid && gone.has(p.runId));
         db.checkins = db.checkins.filter((c) => c.runnerId !== rid && gone.has(c.runId));
+        db.reactions = db.reactions.filter((r) => r.runnerId !== rid && gone.has(r.runId));
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
         delete db.invitedBy[rid];
         for (const [who, by] of Object.entries(db.invitedBy)) if (by === rid) delete db.invitedBy[who];
@@ -680,6 +691,18 @@ export class FileStore implements Store {
     });
   }
 
+  async setReaction(runId: string, runnerId: string, emoji: string, on: boolean) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      if (db.blocks.some((b) => b.blockerId === run.organizerId && b.blockedId === runnerId)) return ERR.blockedByOrganizer();
+      db.reactions = db.reactions.filter((r) => !(r.runId === runId && r.runnerId === runnerId && r.emoji === emoji));
+      if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
+      return ok(this.withExtras(db, run));
+    });
+  }
+
   async takeFollowups(from: Date, to: Date) {
     return this.update((db) => {
       const due = db.runs.filter((r) => {
@@ -734,7 +757,7 @@ function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
 function applySeed(db: FileDb, seed: Db) {
   const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
   db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
-  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, checkins: _k, ...r }) => r)];
+  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, checkins: _k, reactions: _r, ...r }) => r)];
   db.cheers = [
     ...db.cheers.filter((c) => !c.runId.startsWith("demo-")),
     ...seed.runs.flatMap((r) => (r.cheers ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),
@@ -743,6 +766,10 @@ function applySeed(db: FileDb, seed: Db) {
   db.checkins = [
     ...db.checkins.filter((c) => !c.runId.startsWith("demo-")),
     ...seed.runs.flatMap((r) => (r.checkins ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),
+  ];
+  db.reactions = [
+    ...db.reactions.filter((r) => !r.runId.startsWith("demo-")),
+    ...seed.runs.flatMap((r) => (r.reactions ?? []).flatMap((x) => x.by.map((runnerId) => ({ runId: r.id, runnerId, emoji: x.emoji, at: r.startsAt })))),
   ];
   for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
   db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];

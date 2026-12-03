@@ -119,6 +119,10 @@ export function buildSeed(now = new Date()): Db {
       maxParticipants: 12,
       organizerId: "u-giulia",
       participants: ["u-giulia", "u-elena"],
+      reactions: [
+        { emoji: "🔥", by: ["u-chiara", "u-sara"] },
+        { emoji: "☕", by: ["u-elena"] },
+      ],
     }),
     run(1, 19, 0, {
       title: "Ripetute in salita al Monte Stella",
@@ -309,6 +313,11 @@ export function buildSeed(now = new Date()): Db {
       description: "Tre giri del parco con calma, poi stretching.",
       // Paolo non ha ancora confermato: nella demo vede "Eri all'uscita?".
       checkins: checkins(["u-giulia", "u-chiara", "u-sara", "u-fede"]),
+      reactions: [
+        { emoji: "🔥", by: ["u-marco", "u-elena", "u-chiara"] },
+        { emoji: "👏", by: ["u-luca", "u-anna"] },
+        { emoji: "🥵", by: ["u-fede"] },
+      ],
       cheers: cheers([
         ["u-giulia", "u-paolo"],
         ["u-chiara", "u-paolo"],
@@ -328,6 +337,11 @@ export function buildSeed(now = new Date()): Db {
       organizerId: "u-marco",
       participants: ["u-marco", "u-elena", "u-giulia", "u-davide"],
       checkins: checkins(["u-marco", "u-elena", "u-giulia", "u-davide"]),
+      reactions: [
+        { emoji: "💪", by: ["u-paolo", "u-sara", "u-luca", "u-chiara"] },
+        { emoji: "🔥", by: ["u-fede"] },
+        { emoji: "☕", by: ["u-marco", "u-elena"] },
+      ],
       cheers: cheers([
         ["u-marco", "u-elena"],
         ["u-davide", "u-marco"],

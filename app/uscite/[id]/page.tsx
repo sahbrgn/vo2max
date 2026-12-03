@@ -21,6 +21,7 @@ import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../..
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 import { AfterRun, photoUrl } from "../../../components/AfterRun";
 import { StorySheet } from "../../../components/StorySheet";
+import { Reactions } from "../../../components/Reactions";
 
 export default function RunPage() {
   const { id } = useParams<{ id: string }>();
@@ -188,6 +189,7 @@ export default function RunPage() {
             ))}
           </div>
         )}
+        <Reactions run={run} />
       </header>
 
       <div className="tiles3">

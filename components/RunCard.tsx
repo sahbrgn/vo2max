@@ -14,6 +14,7 @@ import { getDream } from "../lib/dreams";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags } from "../lib/safety";
 import { seriesLabel } from "../lib/series";
 import { WeatherChip } from "./Weather";
+import { ReactionSummary } from "./Reactions";
 
 /** Scheda di un'uscita: quando, dove, km, ritmo, posti liberi e il pulsante Partecipo. */
 export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | null; showDay?: boolean }) {
@@ -69,6 +70,7 @@ export function RunCard({ run, me, showDay = true }: { run: Run; me: Runner | nu
         {mp?.name ?? run.meetingPoint}
         {city}
         {dist != null && ` · ${formatKm(dist)} da casa`}
+        <ReactionSummary run={run} />
       </p>
       <div className="stats3">
         <div className="stat">

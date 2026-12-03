@@ -244,7 +244,17 @@ create table if not exists activities (
 create index if not exists activities_runner_idx on activities (runner_id, started_at desc);
 create unique index if not exists activities_external_idx on activities (runner_id, source, external_id) where external_id is not null;
 
+-- Reazioni alle uscite (emoji, come su Slack): chiunque abbia un profilo, più reazioni diverse a testa.
+create table if not exists run_reactions (
+  run_id    text not null references runs (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  emoji     text not null check (char_length(emoji) <= 8),
+  at        timestamptz not null default now(),
+  primary key (run_id, runner_id, emoji)
+);
+
 alter table run_cheers enable row level security;
 alter table run_photos enable row level security;
 alter table run_checkins enable row level security;
 alter table activities enable row level security;
+alter table run_reactions enable row level security;

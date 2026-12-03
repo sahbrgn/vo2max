@@ -159,6 +159,9 @@ export interface Store {
   listActivities(runnerId: string): Promise<Activity[]>;
   deleteActivity(runnerId: string, activityId: string): Promise<StoreResult<null>>;
 
+  /** Mette o toglie una reazione (emoji) a un'uscita. Chiunque abbia un profilo, tranne chi l'organizzatore ha bloccato. */
+  setReaction(runId: string, runnerId: string, emoji: string, on: boolean): Promise<StoreResult<Run>>;
+
   // --- Fase 6: promemoria dopo la corsa, inviti, badge ---
 
   /** Le uscite partite tra `from` e `to` non ancora "seguite" (promemoria del c'ero): le segna. */

@@ -9,6 +9,7 @@ import { DreamSection } from "../components/DreamSection";
 import { Brand, SUBTITLE, TAGLINE } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { RunCard } from "../components/RunCard";
+import { ReactionSummary } from "../components/Reactions";
 import { ChallengeCard } from "../components/ChallengeCard";
 import { filterRuns, recommendRuns, type RunFilters } from "../lib/match";
 import { getMeetingPoint, getNeighborhood } from "../lib/milano";
@@ -145,6 +146,7 @@ export default function HomePage() {
                     <Icon name="clap" size={14} />{" "}
                     {others <= 0 ? "Aggiungi le foto" : mine === 0 ? "Applaudi chi c'era" : `Hai applaudito ${mine} su ${others}`}
                   </small>
+                  <ReactionSummary run={r} />
                 </Link>
               );
             })}

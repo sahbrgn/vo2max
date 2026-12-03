@@ -123,6 +123,31 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(await store.invitedCount("nessuno")).toBe(0);
     });
 
+    it("reazioni come su Slack: chiunque, più reazioni diverse, una volta ciascuna", async () => {
+      const db = await store.getState();
+      const past = db.runs.find((r) => r.title === "Easy serale all'Arco della Pace")!;
+      expect(past.reactions).toEqual([
+        { emoji: "🔥", by: ["u-marco", "u-elena", "u-chiara"] },
+        { emoji: "👏", by: ["u-luca", "u-anna"] },
+        { emoji: "🥵", by: ["u-fede"] },
+      ]);
+      // Davide non c'era ma può reagire; due reazioni diverse, la stessa due volte conta una.
+      await store.setReaction(past.id, "u-davide", "🔥", true);
+      await store.setReaction(past.id, "u-davide", "🔥", true);
+      const r = await store.setReaction(past.id, "u-davide", "❤️", true);
+      if (!r.ok) throw new Error(r.error);
+      expect(r.value.reactions?.find((x) => x.emoji === "🔥")?.by).toEqual(["u-marco", "u-elena", "u-chiara", "u-davide"]);
+      expect(r.value.reactions?.map((x) => x.emoji)).toEqual(["🔥", "👏", "❤️", "🥵"]);
+      const off = await store.setReaction(past.id, "u-davide", "❤️", false);
+      expect(off.ok && off.value.reactions?.some((x) => x.emoji === "❤️")).toBe(false);
+      expect(await store.setReaction("nessuna", "u-davide", "🔥", true)).toMatchObject({ ok: false, status: 404 });
+      expect(await store.setReaction(past.id, "nessuno", "🔥", true)).toMatchObject({ ok: false, status: 400 });
+      // Chi l'organizzatrice ha bloccato non può reagire.
+      await store.setBlock(past.organizerId, "u-luca", true);
+      expect(await store.setReaction(past.id, "u-luca", "😂", true)).toMatchObject({ ok: false, status: 403 });
+      await store.setBlock(past.organizerId, "u-luca", false);
+    });
+
     it("applausi tra chi c'era, solo dopo la partenza", async () => {
       const db = await store.getState();
       const past = db.runs.find((r) => r.title === "Easy serale all'Arco della Pace")!;
@@ -610,7 +635,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

@@ -79,6 +79,8 @@ export interface Run {
   photoCount?: number;
   /** Dopo la partenza, gli iscritti confermano se c'erano. Nella sfida contano solo i "c'ero". */
   checkins?: Checkin[];
+  /** Reazioni (emoji) di chiunque, come su Slack. */
+  reactions?: Reaction[];
   messages: Message[];
   createdAt: string;
 }
@@ -87,6 +89,12 @@ export interface Run {
 export interface Cheer {
   from: string;
   to: string;
+}
+
+/** Una reazione e chi l'ha messa. */
+export interface Reaction {
+  emoji: string;
+  by: string[];
 }
 
 /** "C'ero" (present) o "Non c'ero", detto da un iscritto dopo la partenza. */
