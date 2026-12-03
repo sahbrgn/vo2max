@@ -148,6 +148,33 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       await store.setBlock(past.organizerId, "u-luca", false);
     });
 
+    it("reazioni ai messaggi: solo chi può scrivere in quella chat", async () => {
+      const db = await store.getState();
+      const run = db.runs.find((r) => r.id.startsWith("demo-") && r.messages.length > 0 && new Date(r.startsAt) > new Date())!;
+      const msg = run.messages[0];
+      const inside = run.participants.find((p) => p !== msg.authorId)!;
+      const outside = db.runners.find((r) => !run.participants.includes(r.id))!.id;
+      expect((await store.setMessageReaction(msg.id, inside, "😂", true)).ok).toBe(true);
+      expect((await store.setMessageReaction(msg.id, inside, "😂", true)).ok).toBe(true);
+      expect((await store.setMessageReaction(msg.id, msg.authorId, "❤️", true)).ok).toBe(true);
+      expect(await store.setMessageReaction(msg.id, outside, "🔥", true)).toMatchObject({ ok: false, status: 403 });
+      expect(await store.setMessageReaction("nessuno", inside, "🔥", true)).toMatchObject({ ok: false, status: 404 });
+      const after = (await store.getRun(run.id))!.messages.find((m) => m.id === msg.id)!;
+      expect(after.reactions).toEqual([
+        { emoji: "❤️", by: [msg.authorId] },
+        { emoji: "😂", by: [inside] },
+      ]);
+      await store.setMessageReaction(msg.id, inside, "😂", false);
+      expect((await store.getRun(run.id))!.messages.find((m) => m.id === msg.id)!.reactions).toEqual([{ emoji: "❤️", by: [msg.authorId] }]);
+
+      // Gruppi: solo i membri.
+      const g = await store.getGroup("navigli", "u-marco");
+      const gm = g.messages[0];
+      expect((await store.setMessageReaction(gm.id, "u-marco", "🔥", true)).ok).toBe(true);
+      expect(await store.setMessageReaction(gm.id, "u-anna", "🔥", true)).toMatchObject({ ok: false, status: 403 });
+      expect((await store.getGroup("navigli", "u-marco")).messages[0].reactions).toEqual([{ emoji: "🔥", by: ["u-marco"] }]);
+    });
+
     it("applausi tra chi c'era, solo dopo la partenza", async () => {
       const db = await store.getState();
       const past = db.runs.find((r) => r.title === "Easy serale all'Arco della Pace")!;
@@ -635,7 +662,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

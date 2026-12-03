@@ -36,6 +36,7 @@ export const ERR = {
   photoNotFound: () => fail("Foto non trovata.", 404),
   notPhotoOwner: () => fail("Puoi togliere solo le tue foto (o tutte, se organizzi).", 403),
   notJoined: () => fail("Non eri iscritto a questa uscita.", 403),
+  cantReact: () => fail("Puoi reagire solo nelle chat in cui puoi scrivere.", 403),
   duplicateActivity: () => fail("Hai già caricato questa corsa.", 409),
   activityNotFound: () => fail("Corsa non trovata.", 404),
 };
@@ -161,6 +162,9 @@ export interface Store {
 
   /** Mette o toglie una reazione (emoji) a un'uscita. Chiunque abbia un profilo, tranne chi l'organizzatore ha bloccato. */
   setReaction(runId: string, runnerId: string, emoji: string, on: boolean): Promise<StoreResult<Run>>;
+
+  /** Reazione a un messaggio della chat di un'uscita (iscritti) o di un gruppo (membri). */
+  setMessageReaction(messageId: string, runnerId: string, emoji: string, on: boolean): Promise<StoreResult<null>>;
 
   // --- Fase 6: promemoria dopo la corsa, inviti, badge ---
 

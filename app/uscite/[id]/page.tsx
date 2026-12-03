@@ -22,6 +22,7 @@ import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 import { AfterRun, photoUrl } from "../../../components/AfterRun";
 import { StorySheet } from "../../../components/StorySheet";
 import { Reactions } from "../../../components/Reactions";
+import { Reactable } from "../../../components/MessageReactions";
 
 export default function RunPage() {
   const { id } = useParams<{ id: string }>();
@@ -430,11 +431,13 @@ export default function RunPage() {
             return (
               <div key={m.id} className={`chat-row ${mine ? "mine" : ""}`}>
                 {!mine && <Avatar runner={author} size={34} />}
-                <div className={`msg ${mine ? "mine" : ""}`}>
-                  {!mine && <span className="msg-author">{author?.name ?? "Runner"}</span>}
-                  <p>{m.text}</p>
-                  <span className="msg-time">{formatStamp(m.at)}</span>
-                </div>
+                <Reactable messageId={m.id} reactions={m.reactions} canReact={joined || isOrganizer} mine={mine}>
+                  <div className={`msg ${mine ? "mine" : ""}`}>
+                    {!mine && <span className="msg-author">{author?.name ?? "Runner"}</span>}
+                    <p>{m.text}</p>
+                    <span className="msg-time">{formatStamp(m.at)}</span>
+                  </div>
+                </Reactable>
                 {!mine && me && <MessageMenu messageId={m.id} author={author} />}
               </div>
             );

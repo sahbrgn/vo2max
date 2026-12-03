@@ -34,6 +34,8 @@ export interface Message {
   authorId: string;
   text: string;
   at: string;
+  /** Reazioni (emoji), come su Slack. */
+  reactions?: Reaction[];
 }
 
 export interface Run {
@@ -163,6 +165,7 @@ export interface GroupMessage {
   authorId: string;
   text: string;
   at: string;
+  reactions?: Reaction[];
 }
 
 /** Riassunto di un gruppo per l'elenco (le zone senza attività non compaiono). */

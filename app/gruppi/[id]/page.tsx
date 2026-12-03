@@ -7,6 +7,7 @@ import { useApp } from "../../../components/AppState";
 import { Avatar } from "../../../components/Avatar";
 import { Icon } from "../../../components/Icon";
 import { MessageMenu } from "../../../components/MessageMenu";
+import { Reactable } from "../../../components/MessageReactions";
 import { zoneRuns } from "../../../lib/groups";
 import { getMeetingPoint, getNeighborhood } from "../../../lib/milano";
 import { formatStamp, formatDayShort, formatTime } from "../../../lib/time";
@@ -189,11 +190,13 @@ export default function GroupPage() {
               return (
                 <div key={m.id} className={`chat-row ${mine ? "mine" : ""} ${sameAsPrev ? "cont" : ""}`}>
                   {!mine && (sameAsPrev ? <span className="avatar-gap" /> : <Avatar runner={author} size={34} />)}
-                  <div className={`msg ${mine ? "mine" : ""}`}>
-                    {!sameAsPrev && !mine && <span className="msg-author">{author?.name ?? "Runner"}</span>}
-                    <p>{m.text}</p>
-                    <span className="msg-time">{formatStamp(m.at)}</span>
-                  </div>
+                  <Reactable messageId={m.id} reactions={m.reactions} canReact mine={mine} onChanged={load}>
+                    <div className={`msg ${mine ? "mine" : ""}`}>
+                      {!sameAsPrev && !mine && <span className="msg-author">{author?.name ?? "Runner"}</span>}
+                      <p>{m.text}</p>
+                      <span className="msg-time">{formatStamp(m.at)}</span>
+                    </div>
+                  </Reactable>
                   {!mine && <MessageMenu messageId={m.id} author={author} onDone={load} />}
                 </div>
               );

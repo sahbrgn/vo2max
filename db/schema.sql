@@ -253,8 +253,18 @@ create table if not exists run_reactions (
   primary key (run_id, runner_id, emoji)
 );
 
+-- Reazioni ai messaggi delle chat (uscite e gruppi), come message_reports: l'id del messaggio vale per entrambe.
+create table if not exists message_reactions (
+  message_id text not null,
+  runner_id  text not null references runners (id) on delete cascade,
+  emoji      text not null check (char_length(emoji) <= 8),
+  at         timestamptz not null default now(),
+  primary key (message_id, runner_id, emoji)
+);
+
 alter table run_cheers enable row level security;
 alter table run_photos enable row level security;
 alter table run_checkins enable row level security;
 alter table activities enable row level security;
 alter table run_reactions enable row level security;
+alter table message_reactions enable row level security;

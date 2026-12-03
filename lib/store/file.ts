@@ -84,10 +84,11 @@ interface FileDb {
   activities: Activity[];
   followedUp: string[];
   reactions: { runId: string; runnerId: string; emoji: string; at: string }[];
+  messageReactions: { messageId: string; runnerId: string; emoji: string; at: string }[];
   invitedBy: Record<string, string>;
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -136,8 +137,15 @@ export class FileStore implements Store {
     for (const c of db.cheers) received.set(c.to, (received.get(c.to) ?? 0) + 1);
     return {
       runners: db.runners.map((r) => (received.has(r.id) ? { ...r, cheersReceived: received.get(r.id) } : r)),
-      runs: db.runs.map((r) => this.withExtras(db, { ...r, messages: r.messages.filter((m) => !hidden.has(m.id)) })),
+      runs: db.runs.map((r) =>
+        this.withExtras(db, { ...r, messages: r.messages.filter((m) => !hidden.has(m.id)).map((m) => this.withMsgReactions(db, m)) }),
+      ),
     };
+  }
+
+  private withMsgReactions<M extends { id: string }>(db: FileDb, m: M): M {
+    const reactions = groupReactions(db.messageReactions.filter((r) => r.messageId === m.id));
+    return reactions.length ? { ...m, reactions } : m;
   }
 
   /** Applausi e foto dell'uscita (salvati a parte nel file). */
@@ -422,7 +430,8 @@ export class FileStore implements Store {
       messages = db.groupMessages
         .filter((m) => m.zoneId === zoneId && !hidden.has(m.id) && !blocked.has(m.authorId) && !reported.has(m.id))
         .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
-        .slice(-200);
+        .slice(-200)
+        .map((m) => this.withMsgReactions(db, m));
     }
     return { zoneId, members: members.length, isMember, sampleMembers: members.slice(0, 5).map((m) => m.runnerId), messages };
   }
@@ -624,6 +633,7 @@ export class FileStore implements Store {
         db.runPhotos = db.runPhotos.filter((p) => p.authorId !== rid && gone.has(p.runId));
         db.checkins = db.checkins.filter((c) => c.runnerId !== rid && gone.has(c.runId));
         db.reactions = db.reactions.filter((r) => r.runnerId !== rid && gone.has(r.runId));
+        db.messageReactions = db.messageReactions.filter((r) => r.runnerId !== rid);
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
         delete db.invitedBy[rid];
         for (const [who, by] of Object.entries(db.invitedBy)) if (by === rid) delete db.invitedBy[who];
@@ -700,6 +710,21 @@ export class FileStore implements Store {
       db.reactions = db.reactions.filter((r) => !(r.runId === runId && r.runnerId === runnerId && r.emoji === emoji));
       if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
       return ok(this.withExtras(db, run));
+    });
+  }
+
+  async setMessageReaction(messageId: string, runnerId: string, emoji: string, on: boolean) {
+    return this.update((db) => {
+      const group = db.groupMessages.find((m) => m.id === messageId);
+      const run = group ? undefined : db.runs.find((r) => r.messages.some((m) => m.id === messageId));
+      if (!group && !run) return ERR.messageNotFound();
+      const allowed = group
+        ? db.groupMembers.some((m) => m.zoneId === group.zoneId && m.runnerId === runnerId)
+        : run!.participants.includes(runnerId) || run!.organizerId === runnerId;
+      if (!allowed) return ERR.cantReact();
+      db.messageReactions = db.messageReactions.filter((r) => !(r.messageId === messageId && r.runnerId === runnerId && r.emoji === emoji));
+      if (on) db.messageReactions.push({ messageId, runnerId, emoji, at: new Date().toISOString() });
+      return ok(null);
     });
   }
 

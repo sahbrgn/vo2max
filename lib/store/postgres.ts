@@ -116,6 +116,11 @@ const toActivity = (a: Row): Activity => ({
   createdAt: iso(a.createdAt),
 });
 
+const withReactions = <M extends { id: string }>(m: M, map: Map<string, Reaction[]>): M => {
+  const reactions = map.get(m.id);
+  return reactions?.length ? { ...m, reactions } : m;
+};
+
 const toAccount = (a: Row): Account => ({
   id: String(a.id),
   email: String(a.email),
@@ -166,11 +171,12 @@ export class PostgresStore implements Store {
     const photos = await sql`select id, run_id, author_id, at from run_photos where run_id in ${sql(ids)} order by at, id`;
     const checkins = await this.checkinsOf(sql, ids);
     const reacts = await sql`select run_id, runner_id, emoji from run_reactions where run_id in ${sql(ids)} order by at, runner_id`;
+    const msgReacts = await this.messageReactionsOf(sql, msgs.map((m) => String(m.id)));
     return rows.map((r) =>
       toRun(
         r,
         parts.filter((p) => p.runId === r.id).map((p) => String(p.runnerId)),
-        msgs.filter((m) => m.runId === r.id).map(toMessage),
+        msgs.filter((m) => m.runId === r.id).map((m) => withReactions(toMessage(m), msgReacts)),
         waits.filter((w) => w.runId === r.id).map((w) => String(w.runnerId)),
         cheers.filter((c) => c.runId === r.id).map((c) => ({ from: String(c.fromId), to: String(c.toId) })),
         photos.filter((p) => p.runId === r.id).map((p) => ({ id: String(p.id), authorId: String(p.authorId), at: iso(p.at) })),
@@ -178,6 +184,16 @@ export class PostgresStore implements Store {
         groupReactions(reacts.filter((x) => x.runId === r.id).map((x) => ({ runnerId: String(x.runnerId), emoji: String(x.emoji) }))),
       ),
     );
+  }
+
+  private async messageReactionsOf(sql: Sql, ids: string[]): Promise<Map<string, Reaction[]>> {
+    const out = new Map<string, Reaction[]>();
+    if (!ids.length) return out;
+    const rows = await sql`select message_id, runner_id, emoji from message_reactions where message_id in ${sql(ids)} order by at, runner_id`;
+    for (const id of new Set(rows.map((r) => String(r.messageId)))) {
+      out.set(id, groupReactions(rows.filter((r) => r.messageId === id).map((r) => ({ runnerId: String(r.runnerId), emoji: String(r.emoji) }))));
+    }
+    return out;
   }
 
   private async checkinsOf(sql: Sql, ids: string[]): Promise<Map<string, Checkin[]>> {
@@ -542,7 +558,8 @@ export class PostgresStore implements Store {
             and not exists (select 1 from blocks b where b.blocker_id = ${viewerId} and b.blocked_id = g.author_id)
           order by g.at desc, g.id desc limit 200
         ) recent order by at, id`;
-      messages = rows.map(toGroupMessage);
+      const reacts = await this.messageReactionsOf(this.sql, rows.map((m) => String(m.id)));
+      messages = rows.map((m) => withReactions(toGroupMessage(m), reacts));
     }
     return { zoneId, members: ids.length, isMember, sampleMembers: ids.slice(0, 5), messages };
   }
@@ -767,6 +784,23 @@ export class PostgresStore implements Store {
       else await tx`delete from run_reactions where run_id = ${runId} and runner_id = ${runnerId} and emoji = ${emoji}`;
       return ok(await this.loadRun(tx, runId));
     });
+  }
+
+  async setMessageReaction(messageId: string, runnerId: string, emoji: string, on: boolean): Promise<StoreResult<null>> {
+    const [runMsg] = await this.sql`
+      select r.organizer_id, exists (select 1 from run_participants p where p.run_id = r.id and p.runner_id = ${runnerId}) as joined
+      from messages m join runs r on r.id = m.run_id where m.id = ${messageId}`;
+    const [groupMsg] = runMsg
+      ? []
+      : await this.sql`
+          select exists (select 1 from group_members gm where gm.zone_id = g.zone_id and gm.runner_id = ${runnerId}) as member
+          from group_messages g where g.id = ${messageId}`;
+    if (!runMsg && !groupMsg) return ERR.messageNotFound();
+    const allowed = runMsg ? runMsg.joined || runMsg.organizerId === runnerId : groupMsg.member;
+    if (!allowed) return ERR.cantReact();
+    if (on) await this.sql`insert into message_reactions ${this.sql({ messageId, runnerId, emoji })} on conflict do nothing`;
+    else await this.sql`delete from message_reactions where message_id = ${messageId} and runner_id = ${runnerId} and emoji = ${emoji}`;
+    return ok(null);
   }
 
   async takeFollowups(from: Date, to: Date): Promise<Run[]> {

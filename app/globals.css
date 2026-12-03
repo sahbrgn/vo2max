@@ -3038,3 +3038,100 @@ details.more summary::-webkit-details-marker {
 .mini .reaction-summary {
   margin: 4px 0 0;
 }
+
+/* --- Reazioni ai messaggi delle chat --- */
+.reactable {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 78%;
+  min-width: 0;
+}
+.reactable.mine {
+  align-items: flex-end;
+}
+.chat-row .reactable .msg {
+  max-width: 100%;
+}
+.reactable-tap {
+  max-width: 100%;
+  display: flex;
+}
+.reactable.mine .reactable-tap {
+  justify-content: flex-end;
+}
+.reactable-tap.can {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.reactable-tap.can:active .msg {
+  filter: brightness(1.15);
+}
+.msg-reaction-bar {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.msg-reaction-bar button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.2rem;
+  padding: 0;
+  cursor: pointer;
+}
+.msg-reaction-bar button.on {
+  background: var(--surface-2);
+}
+.msg-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.msg-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.msg-reaction.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.msg-reaction:disabled {
+  cursor: default;
+  opacity: 1;
+}
+/* Con le reazioni sotto il messaggio, avatar e menu restano in alto, accanto alla bolla. */
+.chat-row:has(.reactable) {
+  align-items: flex-start;
+}
+.chat-row:has(.reactable) > .avatar,
+.chat-row:has(.reactable) > .avatar-gap {
+  margin-top: 4px;
+}
+.chat-row:has(.reactable) > :last-child:not(.reactable) {
+  margin-top: 8px;
+}
+.msg-reaction-bar {
+  position: relative;
+  z-index: 2;
+}
