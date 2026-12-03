@@ -1,7 +1,7 @@
 import { getDream } from "./dreams";
 import { fromRome, romeDayAt, romeParts } from "./time";
 import { demoLoop, demoOutAndBack, routeLength } from "./routes";
-import type { ClubRoute, Db, Run, Runner } from "./types";
+import type { ClubEvent, ClubRoute, Db, RaceGoer, Run, Runner } from "./types";
 
 /** Dati dimostrativi: runner e uscite di Milano nelle prossime due settimane. */
 export function buildSeed(now = new Date()): Db {
@@ -434,5 +434,47 @@ export function buildSeed(now = new Date()): Db {
     { from: "u-fede", to: "u-luca", runId: serale },
   ];
 
-  return { runners, runs, groupMessages, clubRoutes, vouches };
+  const ev = (id: string, e: Omit<ClubEvent, "id" | "createdAt">): ClubEvent => ({ id: `demo-ev-${id}`, ...e, createdAt });
+  const events: ClubEvent[] = [
+    ev("test5", {
+      kind: "speciale",
+      title: "Test 5 km in pista",
+      startsAt: romeDayAt(now, 3, 19, 0).toISOString(),
+      place: "Arena Civica, Parco Sempione",
+      description: "5 km a tutta, con cronometro e lepri. Poi defaticamento insieme.",
+      organizerId: "u-luca",
+      goers: ["u-luca", "u-giulia", "u-fede", "u-elena"],
+    }),
+    ev("aperitivo", {
+      kind: "social",
+      title: "Aperitivo di Natale",
+      startsAt: romeDayAt(now, 15, 19, 30).toISOString(),
+      place: "Darsena, lato Viale Gorizia",
+      description: "Corsetta facile di 5 km e poi brindisi. Porta un amico.",
+      organizerId: "u-marco",
+      goers: ["u-marco", "u-sara", "u-chiara", "u-davide", "u-anna", "u-paolo"],
+    }),
+    ev("stramilano", {
+      kind: "gara",
+      title: "Ritrovo Stramilano",
+      startsAt: fromRome(2027, 3, 21, 8, 15).toISOString(),
+      place: "Piazza Castello, davanti alla fontana",
+      description: "Foto di gruppo prima della partenza, poi ognuno nella sua griglia.",
+      organizerId: "u-giulia",
+      raceId: "stramilano",
+      goers: ["u-giulia", "u-chiara", "u-paolo"],
+    }),
+  ];
+  const raceGoers: RaceGoer[] = [
+    { raceId: "stramilano", runnerId: "u-giulia", distanceKm: 21.1, targetSec: 6300 },
+    { raceId: "stramilano", runnerId: "u-chiara", distanceKm: 21.1, targetSec: 6900 },
+    { raceId: "stramilano", runnerId: "u-paolo", distanceKm: 10 },
+    { raceId: "stramilano", runnerId: "u-anna", distanceKm: 5 },
+    { raceId: "milano-marathon", runnerId: "u-giulia", distanceKm: 42.2, targetSec: 12600 },
+    { raceId: "milano-marathon", runnerId: "u-marco", distanceKm: 42.2, targetSec: 11700 },
+    { raceId: "milano-marathon", runnerId: "u-davide", distanceKm: 42.2 },
+    { raceId: "run-for-life", runnerId: "u-elena", distanceKm: 10, targetSec: 2700 },
+  ];
+
+  return { runners, runs, groupMessages, clubRoutes, vouches, events, raceGoers };
 }

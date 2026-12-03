@@ -77,6 +77,16 @@ function Profile() {
               <Icon name="next" size={18} />
             </Link>
           )}
+          {me && (
+            <Link href="/sconti" className="card link-card">
+              <Icon name="star" size={22} />
+              <span>
+                <b>Tessera e sconti</b>
+                <small className="muted">Negozi di quartiere convenzionati</small>
+              </span>
+              <Icon name="next" size={18} />
+            </Link>
+          )}
           {me && <BuddiesBox me={me} runners={runners} />}
           {me && <MyRuns />}
           <ProfileForm me={me} next={next} />

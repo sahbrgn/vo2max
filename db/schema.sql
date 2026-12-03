@@ -301,6 +301,37 @@ create table if not exists vouches (
 );
 create index if not exists vouches_to_idx on vouches (to_id);
 
+-- Fase 10: eventi del club (gare insieme, ritrovi, allenamenti speciali) e "Ci vado" alle gare.
+create table if not exists club_events (
+  id           text primary key,
+  kind         text not null check (kind in ('gara', 'social', 'speciale')),
+  title        text not null check (char_length(title) between 3 and 80),
+  starts_at    timestamptz not null,
+  place        text not null,
+  description  text,
+  organizer_id text not null references runners (id) on delete cascade,
+  race_id      text,
+  created_at   timestamptz not null default now()
+);
+create index if not exists club_events_starts_idx on club_events (starts_at);
+create table if not exists event_goers (
+  event_id  text not null references club_events (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  at        timestamptz not null default now(),
+  primary key (event_id, runner_id)
+);
+create table if not exists race_goers (
+  race_id     text not null,
+  runner_id   text not null references runners (id) on delete cascade,
+  distance_km numeric(5, 1) not null,
+  target_sec  integer,
+  at          timestamptz not null default now(),
+  primary key (race_id, runner_id)
+);
+
+alter table club_events enable row level security;
+alter table event_goers enable row level security;
+alter table race_goers enable row level security;
 alter table run_home enable row level security;
 alter table vouches enable row level security;
 alter table run_pace_choices enable row level security;

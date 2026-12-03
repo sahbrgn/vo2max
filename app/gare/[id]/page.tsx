@@ -6,6 +6,7 @@ import { useApp } from "../../../components/AppState";
 import { Avatar } from "../../../components/Avatar";
 import { DreamButton } from "../../../components/DreamButton";
 import { Icon } from "../../../components/Icon";
+import { RaceGoing } from "../../../components/RaceGoing";
 import { RunCard } from "../../../components/RunCard";
 import { fmtKm, getDream, prepAdvice, preparing, prepRuns, raceCountdown, raceIcs, raceWhen, similarPace } from "../../../lib/dreams";
 import { getNeighborhood } from "../../../lib/milano";
@@ -98,6 +99,8 @@ export default function RacePage() {
           <span>{prepAdvice(dream)}</span>
         </p>
       )}
+
+      {dream.kind === "gara" && <RaceGoing race={dream} />}
 
       <section className="section">
         <div className="section-title">

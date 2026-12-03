@@ -3569,3 +3569,226 @@ details.more summary::-webkit-details-marker {
 .safe-home-list li.on .safe-home-state {
   color: var(--text);
 }
+
+/* --- Fase 10: eventi, gare insieme, tessera e sconti --- */
+.date-block {
+  flex: 0 0 52px;
+  height: 58px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.date-block b {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.4rem;
+  color: var(--hi);
+}
+.date-block small {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.event-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.event-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.event-main .badge {
+  margin-left: 8px;
+}
+.event-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.event-place {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+.badge-on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mini-event {
+  flex-basis: 200px;
+}
+.mini .date-block {
+  display: flex;
+  margin: 0 0 8px;
+  width: 52px;
+  height: 52px;
+}
+.mini .date-block b,
+.mini .date-block small {
+  margin: 0;
+}
+.mini .date-block small {
+  margin-top: 3px;
+}
+.race-going {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.race-going .field {
+  margin: 0;
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.member-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.member-card::after {
+  /* Riflesso che scorre: un'immagine ferma non lo ha. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: member-shine 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes member-shine {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .member-card::after {
+    animation: none;
+    display: none;
+  }
+}
+.member-card.is-off {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.member-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.member-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.member-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes live-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+.member-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.member-who span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.member-who b {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+.member-who small {
+  opacity: 0.75;
+}
+.member-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.85rem;
+}
+.shop {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.shop-discount {
+  flex: 0 0 76px;
+  min-height: 52px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--hi);
+}
+.shop-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

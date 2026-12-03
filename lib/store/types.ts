@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { Activity, ClubRoute, Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
+import type { Activity, ClubEvent, ClubRoute, Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
 import { fromRome, romeParts } from "../time";
 import type { RunInput, RunnerInput } from "../validate";
 import type { ActivityInput } from "../activity";
 import type { ClubRouteInput } from "../routes";
+import type { EventInput } from "../events";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string; status: number };
 
@@ -43,6 +44,10 @@ export const ERR = {
   notEvening: () => fail("\"Sono a casa\" è per le uscite serali.", 400),
   selfVouch: () => fail("Non puoi garantire per te stesso.", 400),
   vouchNotThere: () => fail("Puoi garantire solo per chi ha corso con te, dopo aver confermato \"c'ero\".", 403),
+  eventNotFound: () => fail("Evento non trovato.", 404),
+  notEventOrganizer: () => fail("Solo chi ha creato l'evento può annullarlo.", 403),
+  eventStarted: () => fail("L'evento è già iniziato.", 400),
+  organizerLeaveEvent: () => fail("Hai creato tu l'evento: se non puoi esserci, annullalo.", 400),
   routeNotFound: () => fail("Percorso non trovato.", 404),
   notRouteAuthor: () => fail("Solo chi ha pubblicato il percorso può toglierlo.", 403),
   seriesNotFound: () => fail("Uscita fissa non trovata.", 404),
@@ -178,6 +183,16 @@ export interface Store {
 
   /** Un iscritto sceglie il suo sottogruppo di ritmo, prima della partenza. */
   setPaceGroup(runId: string, runnerId: string, pace: number): Promise<StoreResult<Run>>;
+
+  // --- Fase 10: eventi del club e gare insieme ---
+
+  createEvent(organizerId: string, input: EventInput): Promise<StoreResult<ClubEvent>>;
+  getEvent(id: string): Promise<ClubEvent | null>;
+  /** "Ci sono" / "Non ci sono più", prima dell'inizio. */
+  setEventGoing(eventId: string, runnerId: string, going: boolean): Promise<StoreResult<ClubEvent>>;
+  deleteEvent(eventId: string, runnerId: string): Promise<StoreResult<ClubEvent>>;
+  /** "Ci vado" a una gara del catalogo, con la distanza (e il tempo obiettivo). */
+  setRaceGoing(raceId: string, runnerId: string, going: boolean, distanceKm?: number, targetSec?: number): Promise<StoreResult<null>>;
 
   // --- Fase 9: "Sono a casa" e profilo verificato ---
 

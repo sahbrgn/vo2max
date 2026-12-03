@@ -17,11 +17,12 @@ import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
 import { fixedRuns, joinedAll, seriesLabel } from "../lib/series";
 import { fmtKm, useClubRoutes } from "../components/ClubRoutes";
+import { DateBlock, upcomingEvents } from "../components/Events";
 import { RouteShape } from "../components/RouteShape";
 import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, type QuickFilter } from "../lib/ui";
 
 export default function HomePage() {
-  const { runs, runners, me, loggedIn, loading, error } = useApp();
+  const { runs, runners, events, me, loggedIn, loading, error } = useApp();
   const [quick, setQuick] = useState<QuickFilter>("tutte");
   const [advanced, setAdvanced] = useState<RunFilters>({});
   const [sheet, setSheet] = useState(false);
@@ -44,6 +45,7 @@ export default function HomePage() {
   }, [runs, me]);
   const fixed = useMemo(() => fixedRuns(runs), [runs]);
   const routes = useClubRoutes();
+  const nextEvents = upcomingEvents(events).slice(0, 4);
   const recommended = useMemo(() => (me ? recommendRuns(runs, me, new Date(), 2) : []), [runs, me]);
   const advancedCount = countAdvanced(advanced);
   const showRecommended = recommended.length > 0 && quick === "tutte" && advancedCount === 0;
@@ -156,6 +158,29 @@ export default function HomePage() {
                   ) : (
                     getMeetingPoint(f.next.meetingPoint)?.name
                   )}
+                </small>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {nextEvents.length > 0 && quick === "tutte" && advancedCount === 0 && (
+        <section className="section">
+          <div className="section-title">
+            <h2>Eventi del club</h2>
+            <Link href="/eventi" className="small">
+              Tutti
+            </Link>
+          </div>
+          <div className="mini-list">
+            {nextEvents.map((e) => (
+              <Link key={e.id} href={`/eventi/${e.id}`} className="mini mini-event">
+                <DateBlock iso={e.startsAt} />
+                <span>{e.title}</span>
+                <small>
+                  {e.goers.length} {e.goers.length === 1 ? "partecipa" : "partecipano"}
+                  {me && e.goers.includes(me.id) ? " · ci sei" : ""}
                 </small>
               </Link>
             ))}

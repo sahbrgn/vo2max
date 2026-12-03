@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { visibleRuns } from "../lib/safety";
-import type { Db, Run, Runner } from "../lib/types";
+import type { ClubEvent, Db, RaceGoer, Run, Runner } from "../lib/types";
 
 interface Me {
   loggedIn: boolean;
@@ -18,6 +18,10 @@ interface AppState {
   loading: boolean;
   error: string | null;
   runs: Run[];
+  /** Eventi del club (senza quelli creati da chi ho bloccato). */
+  events: ClubEvent[];
+  /** Chi del club va a quale gara. */
+  raceGoers: RaceGoer[];
   runners: Map<string, Runner>;
   /** Il profilo da runner dell'utente collegato (null se non ha ancora un profilo o non è collegato). */
   me: Runner | null;
@@ -87,6 +91,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       error,
       // Le uscite organizzate da chi ho bloccato non le vedo.
       runs: visibleRuns(db?.runs ?? [], blocked),
+      events: (db?.events ?? []).filter((e) => !blocked.has(e.organizerId)),
+      raceGoers: db?.raceGoers ?? [],
       runners,
       me: who.runner,
       loggedIn: who.loggedIn,

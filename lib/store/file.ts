@@ -4,8 +4,9 @@ import { buildSeed } from "../seed";
 import { DUPLICATE_MS, matchRun, type ActivityInput } from "../activity";
 import { groupReactions } from "../reactions";
 import type { ClubRouteInput } from "../routes";
+import type { EventInput } from "../events";
 import { homeWindowOpen, isEveningRun } from "../safehome";
-import { DEFAULT_NOTIFY, type Activity, type ClubRoute, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
+import { DEFAULT_NOTIFY, type Activity, type ClubEvent, type ClubRoute, type Db, type RaceGoer, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -91,9 +92,11 @@ interface FileDb {
   clubRoutes: ClubRoute[];
   home: { runId: string; runnerId: string; at: string }[];
   vouches: { from: string; to: string; runId: string; at: string }[];
+  events: ClubEvent[];
+  raceGoers: (RaceGoer & { at: string })[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [], clubRoutes: [], home: [], vouches: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [], clubRoutes: [], home: [], vouches: [], events: [], raceGoers: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -151,6 +154,10 @@ export class FileStore implements Store {
       runs: db.runs.map((r) =>
         this.withExtras(db, { ...r, messages: r.messages.filter((m) => !hidden.has(m.id)).map((m) => this.withMsgReactions(db, m)) }),
       ),
+      events: db.events
+        .filter((e) => new Date(e.startsAt).getTime() > Date.now() - 7 * 86400_000)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+      raceGoers: db.raceGoers.map(({ at: _at, ...g }) => g),
     };
   }
 
@@ -651,6 +658,8 @@ export class FileStore implements Store {
         db.messageReactions = db.messageReactions.filter((r) => r.runnerId !== rid);
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
         db.home = db.home.filter((h) => h.runnerId !== rid && gone.has(h.runId));
+        db.events = db.events.filter((e) => e.organizerId !== rid).map((e) => ({ ...e, goers: e.goers.filter((g) => g !== rid) }));
+        db.raceGoers = db.raceGoers.filter((g) => g.runnerId !== rid);
         db.vouches = db.vouches.filter((v) => v.from !== rid && v.to !== rid);
         const routesGone = new Set(db.clubRoutes.filter((r) => r.authorId === rid).map((r) => r.id));
         db.clubRoutes = db.clubRoutes.filter((r) => r.authorId !== rid);
@@ -730,6 +739,51 @@ export class FileStore implements Store {
       db.reactions = db.reactions.filter((r) => !(r.runId === runId && r.runnerId === runnerId && r.emoji === emoji));
       if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
       return ok(this.withExtras(db, run));
+    });
+  }
+
+  async createEvent(organizerId: string, input: EventInput) {
+    return this.update((db) => {
+      if (!db.runners.some((r) => r.id === organizerId)) return ERR.noProfile();
+      const event: ClubEvent = { id: newId("e"), ...compact(input), organizerId, goers: [organizerId], createdAt: new Date().toISOString() };
+      db.events.push(event);
+      return ok(event);
+    });
+  }
+
+  async getEvent(id: string) {
+    return this.read().events.find((e) => e.id === id) ?? null;
+  }
+
+  async setEventGoing(eventId: string, runnerId: string, going: boolean) {
+    return this.update((db) => {
+      const event = db.events.find((e) => e.id === eventId);
+      if (!event) return ERR.eventNotFound();
+      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      if (new Date(event.startsAt) < new Date()) return ERR.eventStarted();
+      if (!going && event.organizerId === runnerId) return ERR.organizerLeaveEvent();
+      event.goers = event.goers.filter((g) => g !== runnerId);
+      if (going) event.goers.push(runnerId);
+      return ok(event);
+    });
+  }
+
+  async deleteEvent(eventId: string, runnerId: string) {
+    return this.update((db) => {
+      const event = db.events.find((e) => e.id === eventId);
+      if (!event) return ERR.eventNotFound();
+      if (event.organizerId !== runnerId) return ERR.notEventOrganizer();
+      db.events = db.events.filter((e) => e.id !== eventId);
+      return ok(event);
+    });
+  }
+
+  async setRaceGoing(raceId: string, runnerId: string, going: boolean, distanceKm?: number, targetSec?: number) {
+    return this.update((db) => {
+      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      db.raceGoers = db.raceGoers.filter((g) => !(g.raceId === raceId && g.runnerId === runnerId));
+      if (going && distanceKm) db.raceGoers.push({ raceId, runnerId, distanceKm, ...(targetSec ? { targetSec } : {}), at: new Date().toISOString() });
+      return ok(null);
     });
   }
 
@@ -885,6 +939,11 @@ function applySeed(db: FileDb, seed: Db) {
     ...seed.runs.flatMap((r) => (r.homeSafe ?? []).map((runnerId) => ({ runId: r.id, runnerId, at: r.startsAt }))),
   ];
   const seedIds = new Set(seed.runners.map((r) => r.id));
+  db.events = [...db.events.filter((e) => !e.id.startsWith("demo-")), ...(seed.events ?? [])];
+  db.raceGoers = [
+    ...db.raceGoers.filter((g) => !seedIds.has(g.runnerId)),
+    ...(seed.raceGoers ?? []).map((g) => ({ ...g, at: new Date().toISOString() })),
+  ];
   db.vouches = [
     ...db.vouches.filter((v) => !(seedIds.has(v.from) && seedIds.has(v.to))),
     ...(seed.vouches ?? []).map((v) => ({ ...v, at: new Date().toISOString() })),

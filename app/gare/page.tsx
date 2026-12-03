@@ -22,7 +22,7 @@ import { TZ } from "../../lib/time";
 const FILTERS: (DistanceKind | "tutte")[] = ["tutte", "5", "10", "mezza", "maratona"];
 
 export default function RacesPage() {
-  const { me, runners, runs, loading } = useApp();
+  const { me, runners, runs, raceGoers, loading } = useApp();
   const [filter, setFilter] = useState<DistanceKind | "tutte">("tutte");
   if (loading) return <p className="muted">Caricamento…</p>;
 
@@ -40,6 +40,7 @@ export default function RacesPage() {
   const card = (d: Dream) => {
     const people = preparing(d.id, runners.values());
     const prep = prepRuns(d.id, runs).length;
+    const going = raceGoers.filter((g) => g.raceId === d.id).length;
     const date = d.date ? new Date(`${d.date}T12:00:00Z`) : null;
     const mine = me?.dreamId === d.id;
     return (
@@ -82,6 +83,7 @@ export default function RacesPage() {
               <small>
                 {people.length === 0 ? "Nessuno si prepara ancora" : people.length === 1 ? "1 si prepara" : `${people.length} si preparano`}
                 {prep > 0 && ` · ${prep} ${prep === 1 ? "uscita" : "uscite"}`}
+                {going > 0 && ` · ${going} del club ci ${going === 1 ? "va" : "vanno"}`}
               </small>
             </span>
           </span>

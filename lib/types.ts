@@ -103,6 +103,40 @@ export interface Cheer {
   to: string;
 }
 
+/** Un runner del club che va a una gara (del catalogo), con la distanza scelta. */
+export interface RaceGoer {
+  raceId: string;
+  runnerId: string;
+  distanceKm: number;
+  /** Tempo obiettivo in secondi, se l'ha scritto. */
+  targetSec?: number;
+}
+
+export type EventKind = "gara" | "social" | "speciale";
+
+/** Un evento del club: andare insieme a una gara, un aperitivo, un allenamento speciale. */
+export interface ClubEvent {
+  id: string;
+  kind: EventKind;
+  title: string;
+  startsAt: string;
+  /** Dove ci si trova, scritto a mano (es. "Davanti all'Arco della Pace"). */
+  place: string;
+  description?: string;
+  organizerId: string;
+  /** La gara del catalogo, per gli eventi "gara". */
+  raceId?: string;
+  /** Chi ci va (l'organizzatore sempre per primo). */
+  goers: string[];
+  createdAt: string;
+}
+
+export const EVENT_KIND_LABEL: Record<EventKind, string> = {
+  gara: "Gara insieme",
+  social: "Ritrovo",
+  speciale: "Allenamento speciale",
+};
+
 /** "Garantisco io": `from` ha corso con `to` nell'uscita `runId` e garantisce per lui/lei. */
 export interface Vouch {
   from: string;
@@ -197,6 +231,10 @@ export interface Db {
   clubRoutes?: ClubRoute[];
   /** Solo nei dati dimostrativi: chi garantisce per chi. */
   vouches?: Vouch[];
+  /** Eventi del club (in programma e dell'ultima settimana). */
+  events?: ClubEvent[];
+  /** Chi del club va a quale gara. */
+  raceGoers?: RaceGoer[];
 }
 
 /** Messaggio nella chat di un gruppo di zona. */

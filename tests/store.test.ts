@@ -623,6 +623,47 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(await store.deleteClubRoute(added.value.id, me.id)).toMatchObject({ ok: false, status: 404 });
     });
 
+    it("eventi del club e gare insieme", async () => {
+      await store.seed(buildSeed());
+      const db = await store.getState();
+      expect(db.events?.map((e) => e.id)).toEqual(["demo-ev-test5", "demo-ev-aperitivo", "demo-ev-stramilano"]);
+      const aperitivo = db.events!.find((e) => e.id === "demo-ev-aperitivo")!;
+      expect(aperitivo.goers[0]).toBe("u-marco");
+      expect(aperitivo.goers).toContain("u-sara");
+      const stramilano = db.raceGoers!.filter((g) => g.raceId === "stramilano");
+      expect(stramilano).toHaveLength(4);
+      expect(stramilano.find((g) => g.runnerId === "u-giulia")).toEqual({ raceId: "stramilano", runnerId: "u-giulia", distanceKm: 21.1, targetSec: 6300 });
+      expect(stramilano.find((g) => g.runnerId === "u-paolo")!.targetSec).toBeUndefined();
+
+      const startsAt = new Date(Date.now() + 5 * 86400_000).toISOString();
+      const made = await store.createEvent("u-sara", { kind: "social", title: "Colazione", startsAt, place: "Bar Basso" });
+      if (!made.ok) throw new Error(made.error);
+      expect(made.value).toMatchObject({ organizerId: "u-sara", goers: ["u-sara"], kind: "social" });
+      expect(made.value.raceId).toBeUndefined();
+      expect((await store.getEvent(made.value.id))?.title).toBe("Colazione");
+
+      const join = await store.setEventGoing(made.value.id, "u-paolo", true);
+      expect(join.ok && join.value.goers).toEqual(["u-sara", "u-paolo"]);
+      expect((await store.setEventGoing(made.value.id, "u-paolo", true)).ok).toBe(true);
+      expect((await store.getEvent(made.value.id))?.goers).toEqual(["u-sara", "u-paolo"]);
+      expect(await store.setEventGoing(made.value.id, "u-sara", false)).toMatchObject({ ok: false, status: 400 });
+      const leave = await store.setEventGoing(made.value.id, "u-paolo", false);
+      expect(leave.ok && leave.value.goers).toEqual(["u-sara"]);
+      expect(await store.setEventGoing("non-esiste", "u-paolo", true)).toMatchObject({ ok: false, status: 404 });
+      expect(await store.deleteEvent(made.value.id, "u-paolo")).toMatchObject({ ok: false, status: 403 });
+      expect((await store.deleteEvent(made.value.id, "u-sara")).ok).toBe(true);
+      expect(await store.getEvent(made.value.id)).toBeNull();
+
+      expect((await store.setRaceGoing("stramilano", "u-sara", true, 10, 3300)).ok).toBe(true);
+      expect((await store.setRaceGoing("stramilano", "u-sara", true, 21.1)).ok).toBe(true);
+      let goers = (await store.getState()).raceGoers!.filter((g) => g.runnerId === "u-sara");
+      expect(goers).toEqual([{ raceId: "stramilano", runnerId: "u-sara", distanceKm: 21.1 }]);
+      expect((await store.setRaceGoing("stramilano", "u-sara", false)).ok).toBe(true);
+      goers = (await store.getState()).raceGoers!.filter((g) => g.runnerId === "u-sara");
+      expect(goers).toEqual([]);
+      await store.seed(buildSeed());
+    });
+
     it("sono a casa e garantisco io: solo chi c'era, verificato con 2 conferme", async () => {
       // Un'uscita serale partita alle 18:30 più recenti (sempre nelle ultime 24 ore).
       const now = new Date();
@@ -775,7 +816,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists vouches, run_home, club_routes, run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists race_goers, event_goers, club_events, vouches, run_home, club_routes, run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

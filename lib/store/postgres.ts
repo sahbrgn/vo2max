@@ -6,6 +6,8 @@ import {
   type Checkin,
   type PaceChoice,
   type ClubRoute,
+  type ClubEvent,
+  type EventKind,
   type Reaction,
   type Cheer,
   type Db,
@@ -24,6 +26,7 @@ import type { RunInput, RunnerInput } from "../validate";
 import { groupReactions } from "../reactions";
 import { DUPLICATE_MS, LINK_AFTER_MS, LINK_BEFORE_MS, matchRun, type ActivityInput } from "../activity";
 import type { ClubRouteInput } from "../routes";
+import type { EventInput } from "../events";
 import { homeWindowOpen, isEveningRun } from "../safehome";
 import {
   ERR,
@@ -120,6 +123,19 @@ const toClubRoute = (r: Row): ClubRoute => ({
   elevationGain: r.elevationGain == null ? undefined : Number(r.elevationGain),
   route: (typeof r.route === "string" ? JSON.parse(r.route) : r.route) as [number, number][],
   createdAt: iso(r.createdAt),
+});
+
+const toEvent = (e: Row, goers: string[]): ClubEvent => ({
+  id: String(e.id),
+  kind: e.kind as EventKind,
+  title: String(e.title),
+  startsAt: iso(e.startsAt),
+  place: String(e.place),
+  description: opt(e.description),
+  organizerId: String(e.organizerId),
+  raceId: opt(e.raceId),
+  goers,
+  createdAt: iso(e.createdAt),
 });
 
 const toActivity = (a: Row): Activity => ({
@@ -253,7 +269,70 @@ export class PostgresStore implements Store {
         return { ...runner, ...(n ? { cheersReceived: n } : {}), ...(v ? { vouches: v } : {}) };
       }),
       runs: await this.runsWithDetails(this.sql, runs),
+      events: await this.eventsWithGoers(this.sql, await this.sql`select * from club_events where starts_at > now() - interval '7 days' order by starts_at, id`),
+      raceGoers: (await this.sql`select race_id, runner_id, distance_km, target_sec from race_goers order by at, runner_id`).map((g) => ({
+        raceId: String(g.raceId),
+        runnerId: String(g.runnerId),
+        distanceKm: Number(g.distanceKm),
+        ...(g.targetSec == null ? {} : { targetSec: Number(g.targetSec) }),
+      })),
     };
+  }
+
+  private async eventsWithGoers(sql: Sql, rows: Row[]): Promise<ClubEvent[]> {
+    if (!rows.length) return [];
+    const goers = await sql`select event_id, runner_id from event_goers where event_id in ${sql(rows.map((r) => String(r.id)))} order by at, runner_id`;
+    return rows.map((e) => toEvent(e, goers.filter((g) => g.eventId === e.id).map((g) => String(g.runnerId))));
+  }
+
+  async createEvent(organizerId: string, input: EventInput): Promise<StoreResult<ClubEvent>> {
+    return this.sql.begin(async (tx) => {
+      const [runner] = await tx`select id from runners where id = ${organizerId}`;
+      if (!runner) return ERR.noProfile();
+      const [row] = await tx`insert into club_events ${tx({ id: newId("e"), ...input, organizerId })} returning *`;
+      await tx`insert into event_goers ${tx({ eventId: row.id, runnerId: organizerId })}`;
+      return ok((await this.eventsWithGoers(tx, [row]))[0]);
+    }) as Promise<StoreResult<ClubEvent>>;
+  }
+
+  async getEvent(id: string): Promise<ClubEvent | null> {
+    const rows = await this.sql`select * from club_events where id = ${id}`;
+    return (await this.eventsWithGoers(this.sql, rows))[0] ?? null;
+  }
+
+  async setEventGoing(eventId: string, runnerId: string, going: boolean): Promise<StoreResult<ClubEvent>> {
+    return this.sql.begin(async (tx) => {
+      const [e] = await tx`select * from club_events where id = ${eventId}`;
+      if (!e) return ERR.eventNotFound();
+      const [runner] = await tx`select id from runners where id = ${runnerId}`;
+      if (!runner) return ERR.noProfile();
+      if (new Date(e.startsAt) < new Date()) return ERR.eventStarted();
+      if (!going && e.organizerId === runnerId) return ERR.organizerLeaveEvent();
+      if (going) await tx`insert into event_goers ${tx({ eventId, runnerId })} on conflict do nothing`;
+      else await tx`delete from event_goers where event_id = ${eventId} and runner_id = ${runnerId}`;
+      return ok((await this.eventsWithGoers(tx, [e]))[0]);
+    }) as Promise<StoreResult<ClubEvent>>;
+  }
+
+  async deleteEvent(eventId: string, runnerId: string): Promise<StoreResult<ClubEvent>> {
+    return this.sql.begin(async (tx) => {
+      const [e] = await tx`select * from club_events where id = ${eventId}`;
+      if (!e) return ERR.eventNotFound();
+      if (e.organizerId !== runnerId) return ERR.notEventOrganizer();
+      const event = (await this.eventsWithGoers(tx, [e]))[0];
+      await tx`delete from club_events where id = ${eventId}`;
+      return ok(event);
+    }) as Promise<StoreResult<ClubEvent>>;
+  }
+
+  async setRaceGoing(raceId: string, runnerId: string, going: boolean, distanceKm?: number, targetSec?: number): Promise<StoreResult<null>> {
+    const [runner] = await this.sql`select id from runners where id = ${runnerId}`;
+    if (!runner) return ERR.noProfile();
+    if (going && distanceKm) {
+      await this.sql`insert into race_goers ${this.sql({ raceId, runnerId, distanceKm, targetSec: targetSec ?? null })}
+        on conflict (race_id, runner_id) do update set distance_km = excluded.distance_km, target_sec = excluded.target_sec`;
+    } else await this.sql`delete from race_goers where race_id = ${raceId} and runner_id = ${runnerId}`;
+    return ok(null);
   }
 
   // --- Applausi, foto delle uscite, sfida del mese ---
@@ -552,6 +631,16 @@ export class PostgresStore implements Store {
       const seedIds = db.runners.map((r) => r.id);
       await tx`delete from vouches where from_id in ${tx(seedIds)} and to_id in ${tx(seedIds)}`;
       for (const v of db.vouches ?? []) await tx`insert into vouches ${tx({ fromId: v.from, toId: v.to, runId: v.runId })}`;
+      await tx`delete from club_events where id like 'demo-%'`;
+      for (const e of db.events ?? []) {
+        const { goers, ...cols } = e;
+        await tx`insert into club_events ${tx(cols)}`;
+        for (const [i, g] of goers.entries()) {
+          await tx`insert into event_goers ${tx({ eventId: e.id, runnerId: g, at: new Date(new Date(e.createdAt).getTime() + i * 1000) })}`;
+        }
+      }
+      await tx`delete from race_goers where runner_id in ${tx(seedIds)}`;
+      for (const g of db.raceGoers ?? []) await tx`insert into race_goers ${tx({ ...g, targetSec: g.targetSec ?? null })}`;
       for (const r of db.runners) await joinGroup(tx, r.neighborhood, r.id);
       await tx`delete from group_messages where id like 'demo-%'`;
       for (const m of db.groupMessages ?? []) {
