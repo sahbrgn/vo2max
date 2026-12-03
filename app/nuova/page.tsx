@@ -7,12 +7,13 @@ import { useApp } from "../../components/AppState";
 import { Icon, type IconName } from "../../components/Icon";
 import { PaceInput } from "../../components/PaceInput";
 import { MAX_PACE_GROUPS } from "../../lib/validate";
+import { RouteShape } from "../../components/RouteShape";
 import { distanceKm, formatKm } from "../../lib/geo";
 import { targetPace } from "../../lib/match";
 import { MEETING_POINTS, getMeetingPoint, getNeighborhood, meetingPointDetail } from "../../lib/milano";
 import { estimatedMinutes, formatDuration, formatPace } from "../../lib/pace";
 import { TZ, fromRome, romeDayAt, romeParts } from "../../lib/time";
-import { RUN_TYPE_LABEL, type Run, type RunType } from "../../lib/types";
+import { RUN_TYPE_LABEL, type ClubRoute, type Run, type RunType } from "../../lib/types";
 import { suggestTitle } from "../../lib/ui";
 import { DREAMS, getDream } from "../../lib/dreams";
 
@@ -49,6 +50,24 @@ export default function NewRunPage() {
   const [beginner, setBeginner] = useState(false);
   const [noDrop, setNoDrop] = useState(false);
   const [womenOnly, setWomenOnly] = useState(false);
+  // Uscita su un percorso del club (?percorso=…): ritrovo e distanza arrivano dal percorso.
+  const [route, setRoute] = useState<ClubRoute | null>(null);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("percorso");
+    if (!id) return;
+    fetch(`/api/routes/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r: ClubRoute | null) => {
+        if (!r) return;
+        setRoute(r);
+        setMeetingPoint(r.meetingPoint);
+        setKm(Math.max(1, Math.min(50, Math.round(r.distanceKm))));
+        setTitle(r.name);
+        setTitleEdited(true);
+      })
+      .catch(() => {});
+  }, []);
 
   // Preparazione per: la gara da cui arrivo (?gara=…) o il mio sogno.
   useEffect(() => {
@@ -113,7 +132,7 @@ export default function NewRunPage() {
     const p = targetPace(me!, t);
     setPaceMin(p - 10);
     setPaceMax(p + 10);
-    setKm(TYPES.find((x) => x.type === t)!.km);
+    if (!route) setKm(TYPES.find((x) => x.type === t)!.km);
   }
 
   const autoTitle = type && meetingPoint ? suggestTitle(type, km, meetingPoint) : "";
@@ -160,6 +179,7 @@ export default function NewRunPage() {
         noDrop: noDrop || beginner,
         womenOnly: womenOnly && me!.gender === "donna",
         repeatWeeks: repeatWeeks || undefined,
+        routeId: route?.id,
       });
       router.push(`/uscite/${run.id}`);
     } catch (e) {
@@ -194,6 +214,19 @@ export default function NewRunPage() {
         </div>
         <h1 style={{ marginTop: 4 }}>{STEPS[step]}</h1>
       </header>
+
+      {route && (
+        <div className="route-banner">
+          <RouteShape route={route.route} size={40} />
+          <span>
+            <small className="muted">Sul percorso</small>
+            <b>{route.name}</b>
+          </span>
+          <button className="icon-btn" aria-label="Togli il percorso" onClick={() => setRoute(null)}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
 
       {step === 0 && (
         <div className="options">

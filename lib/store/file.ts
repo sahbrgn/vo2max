@@ -3,7 +3,8 @@ import path from "node:path";
 import { buildSeed } from "../seed";
 import { DUPLICATE_MS, matchRun, type ActivityInput } from "../activity";
 import { groupReactions } from "../reactions";
-import { DEFAULT_NOTIFY, type Activity, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
+import type { ClubRouteInput } from "../routes";
+import { DEFAULT_NOTIFY, type Activity, type ClubRoute, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -86,9 +87,10 @@ interface FileDb {
   reactions: { runId: string; runnerId: string; emoji: string; at: string }[];
   messageReactions: { messageId: string; runnerId: string; emoji: string; at: string }[];
   invitedBy: Record<string, string>;
+  clubRoutes: ClubRoute[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [], clubRoutes: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -308,6 +310,7 @@ export class FileStore implements Store {
       if (!organizer) return ERR.noProfile();
       if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
       const { repeatWeeks, ...fields } = input;
+      if (fields.routeId && !db.clubRoutes.some((r) => r.id === fields.routeId)) delete fields.routeId;
       const dates = weeklyDates(fields.startsAt, repeatWeeks ?? 0);
       const firstId = newId("r");
       const runs: Run[] = dates.map((startsAt, i) => ({
@@ -636,6 +639,9 @@ export class FileStore implements Store {
         db.reactions = db.reactions.filter((r) => r.runnerId !== rid && gone.has(r.runId));
         db.messageReactions = db.messageReactions.filter((r) => r.runnerId !== rid);
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
+        const routesGone = new Set(db.clubRoutes.filter((r) => r.authorId === rid).map((r) => r.id));
+        db.clubRoutes = db.clubRoutes.filter((r) => r.authorId !== rid);
+        for (const r of db.runs) if (r.routeId && routesGone.has(r.routeId)) delete r.routeId;
         delete db.invitedBy[rid];
         for (const [who, by] of Object.entries(db.invitedBy)) if (by === rid) delete db.invitedBy[who];
         for (const a of db.activities) if (a.runId && !gone.has(a.runId)) delete a.runId;
@@ -711,6 +717,34 @@ export class FileStore implements Store {
       db.reactions = db.reactions.filter((r) => !(r.runId === runId && r.runnerId === runnerId && r.emoji === emoji));
       if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
       return ok(this.withExtras(db, run));
+    });
+  }
+
+  async addClubRoute(runnerId: string, input: ClubRouteInput) {
+    return this.update((db) => {
+      if (!db.runners.some((r) => r.id === runnerId)) return ERR.noProfile();
+      const route: ClubRoute = { id: newId("pr"), ...compact(input), authorId: runnerId, createdAt: new Date().toISOString() };
+      db.clubRoutes.push(route);
+      return ok(route);
+    });
+  }
+
+  async listClubRoutes() {
+    return [...this.read().clubRoutes].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  }
+
+  async getClubRoute(id: string) {
+    return this.read().clubRoutes.find((r) => r.id === id) ?? null;
+  }
+
+  async deleteClubRoute(id: string, runnerId: string) {
+    return this.update((db) => {
+      const route = db.clubRoutes.find((r) => r.id === id);
+      if (!route) return ERR.routeNotFound();
+      if (route.authorId !== runnerId) return ERR.notRouteAuthor();
+      db.clubRoutes = db.clubRoutes.filter((r) => r.id !== id);
+      for (const r of db.runs) if (r.routeId === id) delete r.routeId;
+      return ok(null);
     });
   }
 
@@ -812,6 +846,7 @@ function applySeed(db: FileDb, seed: Db) {
   for (const r of seed.runners) joinGroup(db, r.neighborhood, r.id);
   db.groupMessages = [...db.groupMessages.filter((m) => !m.id.startsWith("demo-")), ...(seed.groupMessages ?? [])];
   for (const m of seed.groupMessages ?? []) joinGroup(db, m.zoneId, m.authorId);
+  db.clubRoutes = [...db.clubRoutes.filter((r) => !r.id.startsWith("demo-")), ...(seed.clubRoutes ?? [])];
 }
 
 /** Toglie i campi vuoti o falsi, per non salvare null/false inutili nel file. */

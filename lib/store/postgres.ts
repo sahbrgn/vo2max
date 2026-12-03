@@ -5,6 +5,7 @@ import {
   type ActivitySource,
   type Checkin,
   type PaceChoice,
+  type ClubRoute,
   type Reaction,
   type Cheer,
   type Db,
@@ -22,6 +23,7 @@ import {
 import type { RunInput, RunnerInput } from "../validate";
 import { groupReactions } from "../reactions";
 import { DUPLICATE_MS, LINK_AFTER_MS, LINK_BEFORE_MS, matchRun, type ActivityInput } from "../activity";
+import type { ClubRouteInput } from "../routes";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -93,6 +95,7 @@ function toRun(r: Row, participants: string[], messages: Message[], waitlist: st
     sweeperId: opt(r.sweeperId),
     meetingDetail: opt(r.meetingDetail),
     seriesId: opt(r.seriesId),
+    routeId: opt(r.routeId),
     waitlist: waitlist.length ? waitlist : undefined,
     cheers: cheers.length ? cheers : undefined,
     photos: photos.length ? photos : undefined,
@@ -105,6 +108,17 @@ function toRun(r: Row, participants: string[], messages: Message[], waitlist: st
     messages,
   };
 }
+
+const toClubRoute = (r: Row): ClubRoute => ({
+  id: String(r.id),
+  name: String(r.name),
+  authorId: String(r.authorId),
+  meetingPoint: String(r.meetingPoint),
+  distanceKm: Number(r.distanceKm),
+  elevationGain: r.elevationGain == null ? undefined : Number(r.elevationGain),
+  route: (typeof r.route === "string" ? JSON.parse(r.route) : r.route) as [number, number][],
+  createdAt: iso(r.createdAt),
+});
 
 const toActivity = (a: Row): Activity => ({
   id: String(a.id),
@@ -385,6 +399,10 @@ export class PostgresStore implements Store {
       if (!organizer) return ERR.noProfile();
       if (input.womenOnly && organizer.gender !== "donna") return ERR.womenOnlyCreate();
       const { repeatWeeks, ...fields } = input;
+      if (fields.routeId) {
+        const [route] = await tx`select id from club_routes where id = ${fields.routeId}`;
+        if (!route) delete fields.routeId;
+      }
       const dates = weeklyDates(fields.startsAt, repeatWeeks ?? 0);
       const firstId = newId("r");
       for (const [i, startsAt] of dates.entries()) {
@@ -486,6 +504,11 @@ export class PostgresStore implements Store {
           on conflict (id) do update set ${tx(row, "name", "easyPace", "marathonPace", "neighborhood", "dreamId", "goalRace", "bio", "gender")}`;
       }
       await tx`delete from runs where id like 'demo-%'`;
+      await tx`delete from club_routes where id like 'demo-%'`;
+      for (const r of db.clubRoutes ?? []) {
+        const { route, ...cols } = r;
+        await tx`insert into club_routes ${tx({ ...cols, route: tx.json(route) })}`;
+      }
       for (const run of db.runs) {
         const { participants, messages, waitlist, cheers, checkins, reactions, paceChoices, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
         await tx`insert into runs ${tx(cols)}`;
@@ -793,6 +816,31 @@ export class PostgresStore implements Store {
       else await tx`delete from run_reactions where run_id = ${runId} and runner_id = ${runnerId} and emoji = ${emoji}`;
       return ok(await this.loadRun(tx, runId));
     });
+  }
+
+  async addClubRoute(runnerId: string, input: ClubRouteInput): Promise<StoreResult<ClubRoute>> {
+    const [runner] = await this.sql`select id from runners where id = ${runnerId}`;
+    if (!runner) return ERR.noProfile();
+    const { route, ...cols } = input;
+    const [row] = await this.sql`insert into club_routes ${this.sql({ id: newId("pr"), ...cols, route: this.sql.json(route), authorId: runnerId })} returning *`;
+    return ok(toClubRoute(row));
+  }
+
+  async listClubRoutes(): Promise<ClubRoute[]> {
+    return (await this.sql`select * from club_routes order by created_at desc, id`).map(toClubRoute);
+  }
+
+  async getClubRoute(id: string): Promise<ClubRoute | null> {
+    const [row] = await this.sql`select * from club_routes where id = ${id}`;
+    return row ? toClubRoute(row) : null;
+  }
+
+  async deleteClubRoute(id: string, runnerId: string): Promise<StoreResult<null>> {
+    const [row] = await this.sql`select author_id from club_routes where id = ${id}`;
+    if (!row) return ERR.routeNotFound();
+    if (row.authorId !== runnerId) return ERR.notRouteAuthor();
+    await this.sql`delete from club_routes where id = ${id}`;
+    return ok(null);
   }
 
   async setPaceGroup(runId: string, runnerId: string, pace: number): Promise<StoreResult<Run>> {

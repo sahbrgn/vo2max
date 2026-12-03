@@ -593,6 +593,34 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(single.ok && single.value.paceGroups).toBeUndefined();
     });
 
+    it("percorsi del club: pubblica, collega a un'uscita, toglie solo l'autore", async () => {
+      const demo = await store.listClubRoutes();
+      expect(demo.map((r) => r.id)).toEqual(["demo-route-idroscalo", "demo-route-stella", "demo-route-alzaia", "demo-route-sempione"]);
+      const sempione = (await store.getState()).runs.find((r) => r.title.startsWith("Uscita facile Parco Sempione"))!;
+      expect(sempione.routeId).toBe("demo-route-sempione");
+
+      const me = await store.saveRunner(undefined, runner("Percorsi"));
+      const route: [number, number][] = Array.from({ length: 12 }, (_, i) => [45.47 + i * 0.001, 9.17]);
+      const added = await store.addClubRoute(me.id, { name: "Mio giro", meetingPoint: "arco-pace", distanceKm: 5.2, route });
+      if (!added.ok) throw new Error(added.error);
+      expect(added.value).toMatchObject({ name: "Mio giro", authorId: me.id, distanceKm: 5.2, route });
+      expect((await store.getClubRoute(added.value.id))?.route).toEqual(route);
+      expect((await store.listClubRoutes())[0].id).toBe(added.value.id);
+      expect(await store.addClubRoute("nessuno", { name: "X giro", meetingPoint: "arco-pace", distanceKm: 1, route })).toMatchObject({ ok: false, status: 400 });
+
+      const onRoute = await store.createRun(me.id, runInput({ routeId: added.value.id }));
+      expect(onRoute.ok && onRoute.value.routeId).toBe(added.value.id);
+      const unknown = await store.createRun(me.id, runInput({ routeId: "non-esiste" }));
+      expect(unknown.ok && unknown.value.routeId).toBeUndefined();
+
+      const other = await store.saveRunner(undefined, runner("Altro autore"));
+      expect(await store.deleteClubRoute(added.value.id, other.id)).toMatchObject({ ok: false, status: 403 });
+      expect((await store.deleteClubRoute(added.value.id, me.id)).ok).toBe(true);
+      expect(await store.getClubRoute(added.value.id)).toBeNull();
+      expect(onRoute.ok && (await store.getRun(onRoute.value.id))?.routeId).toBeUndefined();
+      expect(await store.deleteClubRoute(added.value.id, me.id)).toMatchObject({ ok: false, status: 404 });
+    });
+
     it("notifiche: abbonamenti, preferenze e promemoria una volta sola", async () => {
       const me = await store.saveRunner(undefined, runner("Notifiche"));
       expect(await store.getNotifyPrefs(me.id)).toEqual({ zone: true, dream: true, reminder: true, devices: 0 });
@@ -686,7 +714,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists club_routes, run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };

@@ -20,6 +20,7 @@ import { fixedRuns, nextInSeries, seriesLabel, waitPosition } from "../../../lib
 import { PaceGroupsBox } from "../../../components/PaceGroupsBox";
 import { SeriesJoin } from "../../../components/FixedRuns";
 import { BuddyLine } from "../../../components/Buddies";
+import { RunRouteRow } from "../../../components/RunRouteRow";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 import { AfterRun, photoUrl } from "../../../components/AfterRun";
@@ -268,6 +269,7 @@ export default function RunPage() {
               {mp?.loopKm ? <small>Giro da {String(mp.loopKm).replace(".", ",")} km</small> : <small>{mp?.area}</small>}
             </div>
           </div>
+          {run.routeId && <RunRouteRow routeId={run.routeId} />}
           <div className="info-row">
             <span className="option-ico">
               <Icon name="clock" size={20} />

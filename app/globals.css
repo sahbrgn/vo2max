@@ -3281,3 +3281,170 @@ details.more summary::-webkit-details-marker {
 .group-pace .icon-btn {
   margin-bottom: 6px;
 }
+
+/* --- Fase 8: statistiche personali, percorsi del club --- */
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.link-card > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.route-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.route-row .route-shape {
+  flex-shrink: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.route-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mini-route .route-shape {
+  margin-bottom: 6px;
+}
+.route-map {
+  height: 300px;
+  min-height: 0;
+}
+.route-map .leaflet-tooltip {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 700;
+  box-shadow: none;
+}
+.route-map .leaflet-tooltip-top::before {
+  border-top-color: var(--line);
+}
+.route-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.route-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.route-banner > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.route-ico {
+  padding: 0;
+}
+.activity-list li {
+  flex-wrap: wrap;
+}
+.publish-route,
+.publish-done {
+  flex-basis: 100%;
+  margin: 0;
+}
+.publish-route {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.publish-row {
+  display: flex;
+  gap: 8px;
+}
+.publish-row input {
+  flex: 1;
+  min-width: 0;
+}
+.publish-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.weekly-chart {
+  margin: 8px 0 0;
+}
+.weekly-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+.weekly-chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.weekly-chart .axis {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.weekly-chart .tick {
+  fill: var(--muted);
+  font-size: 9.5px;
+}
+.weekly-chart .bar {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+.weekly-chart .bar.on {
+  opacity: 1;
+}
+.weekly-chart .crosshair {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.weekly-chart .tip {
+  fill: var(--muted);
+  font-size: 10.5px;
+}
+.weekly-chart .tip-strong {
+  fill: var(--text);
+  font-weight: 800;
+  font-size: 12px;
+}
+.stat-list {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.stat-row {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+}
+.stat-row + .stat-row {
+  border-top: 1px solid var(--line);
+}
+.stat-row > small {
+  grid-column: 2 / 4;
+}
+.stat-row > b {
+  text-align: right;
+}

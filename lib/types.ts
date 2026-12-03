@@ -83,6 +83,8 @@ export interface Run {
   checkins?: Checkin[];
   /** Reazioni (emoji) di chiunque, come su Slack. */
   reactions?: Reaction[];
+  /** Percorso del club su cui si corre (vedi /percorsi). */
+  routeId?: string;
   /** Sottogruppi per ritmo (secondi al km, dal più veloce): stesso ritrovo, gruppi diversi. */
   paceGroups?: number[];
   /** Il gruppo scelto da ogni iscritto. Chi non sceglie va nel gruppo più vicino al suo ritmo. */
@@ -137,6 +139,20 @@ export interface Activity {
   createdAt: string;
 }
 
+/** Un percorso del club: pubblicato da un runner partendo da una sua corsa (senza inizio e fine). */
+export interface ClubRoute {
+  id: string;
+  name: string;
+  authorId: string;
+  /** Il ritrovo più vicino alla partenza. */
+  meetingPoint: string;
+  distanceKm: number;
+  elevationGain?: number;
+  /** Punti [lat, lon], semplificati. */
+  route: [number, number][];
+  createdAt: string;
+}
+
 export interface RunPhoto {
   id: string;
   authorId: string;
@@ -166,6 +182,8 @@ export interface Db {
   runs: Run[];
   /** Solo nei dati dimostrativi: messaggi di esempio nei gruppi di zona. */
   groupMessages?: GroupMessage[];
+  /** Solo nei dati dimostrativi: percorsi del club di esempio. */
+  clubRoutes?: ClubRoute[];
 }
 
 /** Messaggio nella chat di un gruppo di zona. */

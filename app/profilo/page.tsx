@@ -65,6 +65,16 @@ function Profile() {
             </p>
           )}
           {me && <BadgesBox />}
+          {me && (
+            <Link href="/statistiche" className="card link-card">
+              <Icon name="gauge" size={22} />
+              <span>
+                <b>Le tue statistiche</b>
+                <small className="muted">Km a settimana, record, abitudini</small>
+              </span>
+              <Icon name="next" size={18} />
+            </Link>
+          )}
           {me && <BuddiesBox me={me} runners={runners} />}
           {me && <MyRuns />}
           <ProfileForm me={me} next={next} />

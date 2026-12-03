@@ -5,7 +5,9 @@ import { activityPace, formatDuration } from "../lib/activity";
 import { monthRange } from "../lib/challenge";
 import { formatPace } from "../lib/pace";
 import { shortDate, TZ } from "../lib/time";
-import type { Activity } from "../lib/types";
+import type { Activity, ClubRoute } from "../lib/types";
+import Link from "next/link";
+import { MIN_ROUTE_POINTS } from "../lib/routes";
 import { ActivityUpload, ExportHelp } from "./ActivityUpload";
 import { useApp } from "./AppState";
 import { Icon } from "./Icon";
@@ -28,6 +30,23 @@ export function MyRuns() {
   const { runs, call } = useApp();
   const [list, setList] = useState<Activity[] | null>(null);
   const [story, setStory] = useState<Activity | null>(null);
+  // Pubblicare una corsa come percorso del club.
+  const [publishing, setPublishing] = useState<string | null>(null);
+  const [routeName, setRouteName] = useState("");
+  const [published, setPublished] = useState<Record<string, ClubRoute>>({});
+  const [pubErr, setPubErr] = useState<string | null>(null);
+
+  async function publish(a: Activity) {
+    setPubErr(null);
+    try {
+      const route = await call<ClubRoute>("/api/routes", { activityId: a.id, name: routeName });
+      setPublished((p) => ({ ...p, [a.id]: route }));
+      setPublishing(null);
+      setRouteName("");
+    } catch (e) {
+      setPubErr((e as Error).message);
+    }
+  }
 
   const load = useCallback(async () => {
     const res = await fetch("/api/me/activities");
@@ -93,12 +112,55 @@ export function MyRuns() {
                   </small>
                 )}
               </div>
+              {a.route.length >= MIN_ROUTE_POINTS && !published[a.id] && (
+                <button
+                  className="icon-btn"
+                  onClick={() => {
+                    setPublishing(publishing === a.id ? null : a.id);
+                    setPubErr(null);
+                  }}
+                  aria-label="Pubblica come percorso del club"
+                  aria-expanded={publishing === a.id}
+                >
+                  <Icon name="flag" size={19} />
+                </button>
+              )}
               <button className="icon-btn" onClick={() => setStory(a)} aria-label="Card per le storie">
                 <Icon name="share" size={19} />
               </button>
               <button className="icon-btn" onClick={() => remove(a)} aria-label="Togli la corsa">
                 <Icon name="close" size={19} />
               </button>
+              {published[a.id] && (
+                <p className="publish-done small">
+                  <Icon name="check" size={15} /> Pubblicato nei{" "}
+                  <Link href={`/percorsi/${published[a.id].id}`}>percorsi del club</Link>
+                </p>
+              )}
+              {publishing === a.id && (
+                <form
+                  className="publish-route"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    publish(a);
+                  }}
+                >
+                  <small className="muted">Diventa un percorso del club, visibile a tutti. Inizio e fine restano nascosti.</small>
+                  <div className="publish-row">
+                    <input
+                      value={routeName}
+                      onChange={(e) => setRouteName(e.target.value)}
+                      placeholder="Nome, es. Giro lungo del Sempione"
+                      maxLength={60}
+                      aria-label="Nome del percorso"
+                    />
+                    <button className="btn btn-sm btn-primary" disabled={routeName.trim().length < 3}>
+                      Pubblica
+                    </button>
+                  </div>
+                  {pubErr && <small className="error-text">{pubErr}</small>}
+                </form>
+              )}
             </li>
           ))}
         </ul>

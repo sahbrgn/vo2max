@@ -271,7 +271,21 @@ create table if not exists run_pace_choices (
   primary key (run_id, runner_id)
 );
 
+-- Fase 8: percorsi del club (da una corsa registrata, senza inizio e fine).
+create table if not exists club_routes (
+  id             text primary key,
+  name           text not null check (char_length(name) between 3 and 60),
+  author_id      text not null references runners (id) on delete cascade,
+  meeting_point  text not null,
+  distance_km    numeric(6, 2) not null check (distance_km > 0),
+  elevation_gain integer,
+  route          jsonb not null,
+  created_at     timestamptz not null default now()
+);
+alter table runs add column if not exists route_id text references club_routes (id) on delete set null;
+
 alter table run_pace_choices enable row level security;
+alter table club_routes enable row level security;
 alter table run_cheers enable row level security;
 alter table run_photos enable row level security;
 alter table run_checkins enable row level security;

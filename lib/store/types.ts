@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { Activity, Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
+import type { Activity, ClubRoute, Db, GroupDetail, GroupMessage, GroupSummary, NotifyPrefs, PushSub, Run, Runner } from "../types";
 import { fromRome, romeParts } from "../time";
 import type { RunInput, RunnerInput } from "../validate";
 import type { ActivityInput } from "../activity";
+import type { ClubRouteInput } from "../routes";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; error: string; status: number };
 
@@ -38,6 +39,8 @@ export const ERR = {
   notJoined: () => fail("Non eri iscritto a questa uscita.", 403),
   joinFirst: () => fail("Iscriviti all'uscita per scegliere il gruppo.", 403),
   badPaceGroup: () => fail("Gruppo di ritmo non valido.", 400),
+  routeNotFound: () => fail("Percorso non trovato.", 404),
+  notRouteAuthor: () => fail("Solo chi ha pubblicato il percorso può toglierlo.", 403),
   seriesNotFound: () => fail("Uscita fissa non trovata.", 404),
   cantReact: () => fail("Puoi reagire solo nelle chat in cui puoi scrivere.", 403),
   duplicateActivity: () => fail("Hai già caricato questa corsa.", 409),
@@ -171,6 +174,16 @@ export interface Store {
 
   /** Un iscritto sceglie il suo sottogruppo di ritmo, prima della partenza. */
   setPaceGroup(runId: string, runnerId: string, pace: number): Promise<StoreResult<Run>>;
+
+  // --- Fase 8: percorsi del club ---
+
+  /** Pubblica un percorso del club. */
+  addClubRoute(runnerId: string, input: ClubRouteInput): Promise<StoreResult<ClubRoute>>;
+  /** Tutti i percorsi, dal più recente. */
+  listClubRoutes(): Promise<ClubRoute[]>;
+  getClubRoute(id: string): Promise<ClubRoute | null>;
+  /** Toglie un percorso (solo chi l'ha pubblicato): le uscite restano, senza percorso. */
+  deleteClubRoute(id: string, runnerId: string): Promise<StoreResult<null>>;
 
   // --- Fase 6: promemoria dopo la corsa, inviti, badge ---
 

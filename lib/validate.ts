@@ -75,6 +75,7 @@ type RunFields = Pick<
   | "noDrop"
   | "meetingDetail"
   | "paceGroups"
+  | "routeId"
 >;
 
 export function validateRun(body: Record<string, unknown>, now = new Date()): Result<RunInput> {
@@ -119,6 +120,7 @@ export function validateRun(body: Record<string, unknown>, now = new Date()): Re
       noDrop: body.noDrop === true || body.beginner === true,
       meetingDetail: str(body.meetingDetail, 140) || undefined,
       paceGroups: groups,
+      routeId: str(body.routeId, 40) || undefined,
       repeatWeeks: [4, 8, 12].includes(Number(body.repeatWeeks)) ? Number(body.repeatWeeks) : undefined,
     },
   };

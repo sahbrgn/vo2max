@@ -1,6 +1,7 @@
 import { getDream } from "./dreams";
 import { fromRome, romeDayAt, romeParts } from "./time";
-import type { Db, Run, Runner } from "./types";
+import { demoLoop, demoOutAndBack, routeLength } from "./routes";
+import type { ClubRoute, Db, Run, Runner } from "./types";
 
 /** Dati dimostrativi: runner e uscite di Milano nelle prossime due settimane. */
 export function buildSeed(now = new Date()): Db {
@@ -384,5 +385,40 @@ export function buildSeed(now = new Date()): Db {
     g("6", "sesto-san-giovanni", "u-anna", 30, "Sabato giro al Parco di Monza, partenza dalla Villa Reale."),
   ];
 
-  return { runners, runs, groupMessages };
+  // Percorsi del club di esempio, pubblicati da alcuni runner.
+  const route = (id: string, name: string, authorId: string, meetingPoint: string, points: [number, number][], daysAgo: number, elevationGain?: number): ClubRoute => ({
+    id: `demo-route-${id}`,
+    name,
+    authorId,
+    meetingPoint,
+    distanceKm: Math.round(routeLength(points) * 10) / 10,
+    elevationGain,
+    route: points,
+    createdAt: new Date(now.getTime() - daysAgo * 86400_000).toISOString(),
+  });
+  const clubRoutes: ClubRoute[] = [
+    route("sempione", "Giro lungo del Sempione", "u-giulia", "arco-pace", demoLoop(45.4727, 9.1765, 5.6, 1.4, 0.1, 2), 20, 12),
+    route(
+      "alzaia",
+      "Alzaia Naviglio Grande fino a Corsico",
+      "u-marco",
+      "darsena",
+      demoOutAndBack([
+        [45.4535, 9.1785],
+        [45.4512, 9.1676],
+        [45.4468, 9.1532],
+        [45.4421, 9.1390],
+        [45.4365, 9.1235],
+        [45.4335, 9.1120],
+      ]),
+      12,
+      8,
+    ),
+    route("stella", "Monte Stella con salita", "u-luca", "monte-stella", demoLoop(45.488, 9.139, 4.4, 1.1, 0.14, 4), 8, 64),
+    route("idroscalo", "Anello dell'Idroscalo", "u-davide", "idroscalo", demoLoop(45.4615, 9.2835, 6.2, 2.6, 0.04, 1), 4, 5),
+  ];
+  const sempione = runs.find((r) => r.title.startsWith("Uscita facile Parco Sempione"));
+  if (sempione) sempione.routeId = "demo-route-sempione";
+
+  return { runners, runs, groupMessages, clubRoutes };
 }

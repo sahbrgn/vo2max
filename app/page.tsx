@@ -16,6 +16,8 @@ import { getMeetingPoint, getNeighborhood } from "../lib/milano";
 import { formatPace } from "../lib/pace";
 import { formatDayShort, formatTime } from "../lib/time";
 import { fixedRuns, joinedAll, seriesLabel } from "../lib/series";
+import { fmtKm, useClubRoutes } from "../components/ClubRoutes";
+import { RouteShape } from "../components/RouteShape";
 import { QUICK_FILTERS, combineFilters, countAdvanced, groupRunsByDay, type QuickFilter } from "../lib/ui";
 
 export default function HomePage() {
@@ -41,6 +43,7 @@ export default function HomePage() {
       .slice(0, 3);
   }, [runs, me]);
   const fixed = useMemo(() => fixedRuns(runs), [runs]);
+  const routes = useClubRoutes();
   const recommended = useMemo(() => (me ? recommendRuns(runs, me, new Date(), 2) : []), [runs, me]);
   const advancedCount = countAdvanced(advanced);
   const showRecommended = recommended.length > 0 && quick === "tutte" && advancedCount === 0;
@@ -153,6 +156,28 @@ export default function HomePage() {
                   ) : (
                     getMeetingPoint(f.next.meetingPoint)?.name
                   )}
+                </small>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {routes && routes.length > 0 && quick === "tutte" && advancedCount === 0 && (
+        <section className="section">
+          <div className="section-title">
+            <h2>Percorsi del club</h2>
+            <Link href="/percorsi" className="small">
+              Tutti
+            </Link>
+          </div>
+          <div className="mini-list">
+            {routes.slice(0, 6).map((r) => (
+              <Link key={r.id} href={`/percorsi/${r.id}`} className="mini mini-route">
+                <RouteShape route={r.route} size={40} />
+                <span>{r.name}</span>
+                <small>
+                  {fmtKm(r.distanceKm)} km · {getMeetingPoint(r.meetingPoint)?.name}
                 </small>
               </Link>
             ))}
