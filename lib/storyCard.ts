@@ -203,12 +203,32 @@ function drawBackground(ctx: CanvasRenderingContext2D, photo?: HTMLImageElement 
 
 /** Disegna la card sul canvas, con il modello scelto. */
 export async function drawStory(canvas: HTMLCanvasElement, c: StoryContent, template: StoryTemplate = "classica"): Promise<void> {
+  const needsExtra = template === "mono" || template === "editoriale";
+  const firstLoad = needsExtra && !extraFonts;
+  await paintStory(canvas, c, template);
+  // Chrome usa nel canvas un carattere appena scaricato solo dal disegno successivo: la prima volta ridisegno.
+  if (firstLoad) {
+    await new Promise((r) => setTimeout(r, 60));
+    await paintStory(canvas, c, template);
+  }
+}
+
+async function paintStory(canvas: HTMLCanvasElement, c: StoryContent, template: StoryTemplate): Promise<void> {
   const family = fontFamily();
   await Promise.all([
     document.fonts.load(`700 96px ${family}`),
     document.fonts.load(`500 34px ${family}`),
     template === "mono" || template === "editoriale" ? loadExtraFonts() : null,
   ]).catch(() => {});
+  // Dopo averli registrati, chiedo anche le varianti esatte che userò: il canvas le trova pronte al primo disegno.
+  if (template === "mono" || template === "editoriale") {
+    await Promise.all([
+      document.fonts.load(`italic 400 132px ${SERIF}`),
+      document.fonts.load(`400 50px ${SERIF}`),
+      document.fonts.load(`600 54px ${MONO}`),
+      document.fonts.load(`400 36px ${MONO}`),
+    ]).catch(() => {});
+  }
   canvas.width = STORY_W;
   canvas.height = STORY_H;
   const ctx = canvas.getContext("2d")!;

@@ -129,7 +129,7 @@ export interface NotifyPrefs {
   zone: boolean;
   /** Nuove uscite di preparazione per il mio sogno. */
   dream: boolean;
-  /** Promemoria il giorno prima delle mie uscite. */
+  /** Promemoria il giorno prima delle mie uscite e, dopo, "Com'è andata?". */
   reminder: boolean;
 }
 

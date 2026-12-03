@@ -84,3 +84,19 @@ export const cancelledMessage = (run: Run): PushPayload => ({
 export function reminderWindow(now = new Date()): { from: Date; to: Date } {
   return { from: romeDayAt(now, 1, 0), to: romeDayAt(now, 2, 0) };
 }
+
+/** "Com'è andata?": a chi era iscritto e non ha ancora detto se c'era. */
+export const followupMessage = (run: Run): PushPayload => ({
+  title: "Com'è andata?",
+  body: `Conferma che c'eri a "${run.title}": i tuoi km contano per la tua zona.`,
+  url: url(run),
+  tag: `followup-${run.id}`,
+});
+
+/**
+ * Finestra del promemoria dopo la corsa: uscite partite da 48 a 3 ore fa (così sono finite anche le più lunghe).
+ * Il cron gira la mattina e la sera: le uscite del mattino ricevono il promemoria la sera stessa, quelle serali il mattino dopo.
+ */
+export function followupWindow(now = new Date()): { from: Date; to: Date } {
+  return { from: new Date(now.getTime() - 48 * 3600_000), to: new Date(now.getTime() - 3 * 3600_000) };
+}

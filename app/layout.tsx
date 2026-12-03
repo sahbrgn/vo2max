@@ -17,7 +17,13 @@ const outfit = localFont({
   display: "swap",
 });
 
+// Indirizzo pubblico del sito: serve alle anteprime dei link (WhatsApp, Instagram). Su Vercel arriva da solo.
+const SITE =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: "Nafas Run Club · Corri insieme a Milano",
   description: "Nafas è per chi si concede, ancora una volta, la possibilità di stupirsi. Trova chi corre verso il tuo stesso sogno.",
   applicationName: "Nafas",

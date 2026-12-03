@@ -12,9 +12,11 @@ import { Icon } from "../../components/Icon";
 import { ZoneSelect } from "../../components/ZoneSelect";
 import { NotifyBox } from "../../components/NotifyBox";
 import { MyRuns } from "../../components/MyRuns";
+import { BadgesBox } from "../../components/BadgesBox";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
+import { readInviter } from "../../lib/invite";
 import type { Gender, Runner } from "../../lib/types";
 
 // Con il selettore si entra come un runner di esempio: online va abilitato esplicitamente.
@@ -61,6 +63,7 @@ function Profile() {
               </span>
             </p>
           )}
+          {me && <BadgesBox />}
           {me && <MyRuns />}
           <ProfileForm me={me} next={next} />
           {me && <NotifyBox />}
@@ -117,7 +120,7 @@ function ProfileForm({ me, next }: { me: Runner | null; next: string }) {
     try {
       const isNew = !me;
       const dreamId = dream && dream !== "altro" ? dream : undefined;
-      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, dreamId, goalRace: dream === "altro" ? goalRace : "", bio, gender: gender || undefined });
+      await call<Runner>("/api/runners", { name, easyPace, marathonPace, neighborhood, dreamId, goalRace: dream === "altro" ? goalRace : "", bio, gender: gender || undefined, ...(isNew ? { invitedBy: readInviter() } : {}) });
       if (isNew) router.push(next);
       else setSaved(true);
     } catch (e) {

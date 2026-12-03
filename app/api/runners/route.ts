@@ -12,5 +12,9 @@ export async function POST(req: Request) {
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
   if (!current.runner && !current.account)
     return NextResponse.json({ error: "Accedi per creare il tuo profilo." }, { status: 401 });
-  return NextResponse.json(await getStore().saveRunner(current.runner?.id, v.value, current.account?.id));
+  const store = getStore();
+  const saved = await store.saveRunner(current.runner?.id, v.value, current.account?.id);
+  // Nuovo profilo arrivato da un link d'invito: conta per il badge "Ambasciatore" di chi ha invitato.
+  if (!current.runner && typeof body.invitedBy === "string" && body.invitedBy) await store.setInvitedBy(saved.id, body.invitedBy.slice(0, 40));
+  return NextResponse.json(saved);
 }

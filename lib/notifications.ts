@@ -1,3 +1,4 @@
+import { followupMessage, followupWindow } from "./notify";
 import { cancelledMessage, newRunAudience, newRunMessage, promotedMessage, reminderMessage, reminderWindow } from "./notify";
 import { pushEnabled, sendPush } from "./push";
 import type { Store } from "./store";
@@ -46,6 +47,22 @@ export async function sendReminders(store: Store, now = new Date()): Promise<{ r
   for (const run of runs) {
     const targets = (await store.listPushTargets(run.participants)).filter((t) => t.prefs.reminder);
     sent += await sendPush(store, targets.map((t) => t.sub), reminderMessage(run));
+  }
+  return { runs: runs.length, sent };
+}
+
+/** Dopo la corsa: chi era iscritto e non ha ancora confermato riceve "Com'è andata?". Una volta sola per uscita. */
+export async function sendFollowups(store: Store, now = new Date()): Promise<{ runs: number; sent: number }> {
+  if (!pushEnabled()) return { runs: 0, sent: 0 };
+  const { from, to } = followupWindow(now);
+  const runs = await store.takeFollowups(from, to);
+  let sent = 0;
+  for (const run of runs) {
+    const answered = new Set((run.checkins ?? []).map((c) => c.runnerId));
+    const ids = run.participants.filter((p) => !answered.has(p));
+    if (!ids.length) continue;
+    const targets = (await store.listPushTargets(ids)).filter((t) => t.prefs.reminder);
+    sent += await sendPush(store, targets.map((t) => t.sub), followupMessage(run));
   }
   return { runs: runs.length, sent };
 }

@@ -744,6 +744,34 @@ export class PostgresStore implements Store {
     return this.runsWithDetails(this.sql, [...rows]);
   }
 
+  async takeFollowups(from: Date, to: Date): Promise<Run[]> {
+    const rows = await this.sql`
+      update runs set followed_up_at = now()
+      where starts_at >= ${from} and starts_at < ${to} and followed_up_at is null
+      returning *`;
+    return this.runsWithDetails(this.sql, [...rows]);
+  }
+
+  async pastRunsOf(runnerId: string): Promise<Run[]> {
+    const rows = await this.sql`
+      select r.* from runs r join run_participants p on p.run_id = r.id and p.runner_id = ${runnerId}
+      where r.starts_at <= now() order by r.starts_at`;
+    const runs = await this.runsWithDetails(this.sql, [...rows]);
+    return runs.map((r) => ({ ...r, messages: [] }));
+  }
+
+  async setInvitedBy(runnerId: string, inviterId: string) {
+    if (runnerId === inviterId) return;
+    await this.sql`
+      update runners set invited_by = ${inviterId}
+      where id = ${runnerId} and invited_by is null and exists (select 1 from runners where id = ${inviterId})`;
+  }
+
+  async invitedCount(runnerId: string) {
+    const [{ n }] = await this.sql`select count(*)::int as n from runners where invited_by = ${runnerId}`;
+    return Number(n);
+  }
+
   async isDemoRunner(runnerId: string) {
     const [row] = await this.sql`
       select 1 from runners r

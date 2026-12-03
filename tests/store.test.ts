@@ -99,6 +99,30 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(await store.listActivities("u-paolo")).toHaveLength(1);
     });
 
+    it("promemoria dopo la corsa: una volta sola per uscita", async () => {
+      const from = new Date(Date.now() - 48 * 3600_000);
+      const to = new Date(Date.now() - 3 * 3600_000);
+      const first = await store.takeFollowups(from, to);
+      expect(first.map((r) => r.title)).toContain("Easy serale all'Arco della Pace");
+      expect(first.find((r) => r.title === "Easy serale all'Arco della Pace")!.checkins?.length).toBeGreaterThan(0);
+      expect(await store.takeFollowups(from, to)).toHaveLength(0);
+    });
+
+    it("uscite passate di un runner e inviti", async () => {
+      const past = await store.pastRunsOf("u-giulia");
+      expect(past.map((r) => r.title)).toEqual(["Lungo 21 km sull'alzaia", "Easy serale all'Arco della Pace"]);
+      expect(past.every((r) => new Date(r.startsAt) <= new Date())).toBe(true);
+
+      const friend = await store.saveRunner(undefined, runner("Amica di Paolo"));
+      await store.setInvitedBy(friend.id, "u-paolo");
+      await store.setInvitedBy(friend.id, "u-sara"); // il primo invito resta
+      await store.setInvitedBy("u-paolo", "u-paolo"); // mai sé stessi
+      await store.setInvitedBy("u-luca", "nessuno"); // chi invita deve esistere
+      expect(await store.invitedCount("u-paolo")).toBe(1);
+      expect(await store.invitedCount("u-sara")).toBe(0);
+      expect(await store.invitedCount("nessuno")).toBe(0);
+    });
+
     it("applausi tra chi c'era, solo dopo la partenza", async () => {
       const db = await store.getState();
       const past = db.runs.find((r) => r.title === "Easy serale all'Arco della Pace")!;

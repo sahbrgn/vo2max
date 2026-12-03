@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 const OPTIONS: { k: keyof NotifyPrefs; t: string; s: string }[] = [
   { k: "zone", t: "Nuove uscite vicino a te", s: "Nella tua zona" },
   { k: "dream", t: "Uscite per il tuo sogno", s: "Preparazione per la tua gara" },
-  { k: "reminder", t: "Promemoria", s: "La sera prima di ogni uscita" },
+  { k: "reminder", t: "Promemoria", s: "La sera prima di ogni uscita, e dopo per confermare che c'eri" },
 ];
 
 /** Notifiche push: attivazione su questo dispositivo e cosa ricevere. */

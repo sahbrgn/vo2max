@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { INVITE_KEY } from "../../../lib/invite";
 import { useApp } from "../../../components/AppState";
 import { Icon } from "../../../components/Icon";
 import { formatKm } from "../../../lib/geo";
@@ -30,6 +31,18 @@ export default function RunPage() {
   const [text, setText] = useState("");
   const [shared, setShared] = useState(false);
   const [story, setStory] = useState(false);
+  // Link d'invito: /uscite/<id>?invito=<runner>. Lo ricordo per quando chi è invitato crea il profilo.
+  const [inviterId, setInviterId] = useState<string | null>(null);
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("invito");
+    if (!v) return;
+    setInviterId(v);
+    try {
+      localStorage.setItem(INVITE_KEY, v);
+    } catch {
+      /* va bene anche senza */
+    }
+  }, []);
 
   const run = runs.find((r) => r.id === id);
   if (loading) return <p className="muted">Caricamento…</p>;
@@ -104,9 +117,13 @@ export default function RunPage() {
   };
 
   async function share() {
-    const url = window.location.href;
+    // Con il mio id nel link: chi entra dal mio invito vede "Paolo ti invita" e conta per il badge Ambasciatore.
+    const url = `${window.location.origin}/uscite/${run!.id}${me ? `?invito=${me.id}` : ""}`;
+    const text = past
+      ? `${run!.title} · ${dayLong}`
+      : `Corri con me? ${run!.title} · ${dayLong} ore ${formatTime(run!.startsAt)} · ${mp?.name ?? ""}`;
     try {
-      if (navigator.share) await navigator.share({ title: run!.title, text: `${run!.title} · ${dayLong} ore ${formatTime(run!.startsAt)}`, url });
+      if (navigator.share) await navigator.share({ title: run!.title, text, url });
       else {
         await navigator.clipboard.writeText(url);
         setShared(true);
@@ -117,6 +134,7 @@ export default function RunPage() {
     }
   }
 
+  const inviter = inviterId ? runners.get(inviterId) : undefined;
   const mapsUrl = mp ? `https://www.openstreetmap.org/?mlat=${mp.lat}&mlon=${mp.lng}#map=17/${mp.lat}/${mp.lng}` : null;
 
   return (
@@ -136,6 +154,16 @@ export default function RunPage() {
         <p className="note small" role="status" style={{ marginTop: 10 }}>
           Link copiato: incollalo dove vuoi per invitare qualcuno.
         </p>
+      )}
+
+      {inviter && !joined && inviter.id !== me?.id && (
+        <div className="invite-banner">
+          <Avatar runner={inviter} size={44} />
+          <div>
+            <b>{inviter.name.split(" ")[0]} ti invita a correre</b>
+            <small className="muted">{past ? "Questa è già passata: guarda le prossime uscite." : `${free > 0 ? `${free} posti liberi` : "Al completo: mettiti in lista"} · iscriviti in due tocchi`}</small>
+          </div>
+        </div>
       )}
 
       <header className="detail-head">

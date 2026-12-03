@@ -161,6 +161,10 @@ alter table content_reports enable row level security;
 
 alter table runs add column if not exists series_id text;
 alter table runs add column if not exists reminded_at timestamptz;
+-- Promemoria dopo la corsa ("Com'è andata? Conferma che c'eri"): una volta sola per uscita.
+alter table runs add column if not exists followed_up_at timestamptz;
+-- Chi ha invitato questo runner nel club (per il badge "Ambasciatore").
+alter table runners add column if not exists invited_by text references runners (id) on delete set null;
 create index if not exists runs_series_idx on runs (series_id);
 
 create table if not exists run_waitlist (

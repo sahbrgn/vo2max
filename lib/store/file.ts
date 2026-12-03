@@ -81,9 +81,11 @@ interface FileDb {
   runPhotos: { id: string; runId: string; authorId: string; data: string; at: string }[];
   checkins: { runId: string; runnerId: string; present: boolean; at: string }[];
   activities: Activity[];
+  followedUp: string[];
+  invitedBy: Record<string, string>;
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {} };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -612,6 +614,8 @@ export class FileStore implements Store {
         db.runPhotos = db.runPhotos.filter((p) => p.authorId !== rid && gone.has(p.runId));
         db.checkins = db.checkins.filter((c) => c.runnerId !== rid && gone.has(c.runId));
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
+        delete db.invitedBy[rid];
+        for (const [who, by] of Object.entries(db.invitedBy)) if (by === rid) delete db.invitedBy[who];
         for (const a of db.activities) if (a.runId && !gone.has(a.runId)) delete a.runId;
         db.pushSubs = db.pushSubs.filter((s) => s.runnerId !== rid);
         db.sessions = db.sessions.filter((s) => s.runnerId !== rid);
@@ -674,6 +678,39 @@ export class FileStore implements Store {
       db.reminded.push(...due.map((r) => r.id));
       return structuredClone(due);
     });
+  }
+
+  async takeFollowups(from: Date, to: Date) {
+    return this.update((db) => {
+      const due = db.runs.filter((r) => {
+        const t = new Date(r.startsAt);
+        return t >= from && t < to && !db.followedUp.includes(r.id);
+      });
+      db.followedUp.push(...due.map((r) => r.id));
+      return due.map((r) => this.withExtras(db, structuredClone(r)));
+    });
+  }
+
+  async pastRunsOf(runnerId: string) {
+    const db = this.read();
+    const now = new Date();
+    return db.runs
+      .filter((r) => new Date(r.startsAt) <= now && r.participants.includes(runnerId))
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map((r) => this.withExtras(db, { ...r, messages: [] }));
+  }
+
+  async setInvitedBy(runnerId: string, inviterId: string) {
+    this.update((db) => {
+      if (runnerId === inviterId || db.invitedBy[runnerId]) return;
+      if (!db.runners.some((r) => r.id === inviterId) || !db.runners.some((r) => r.id === runnerId)) return;
+      db.invitedBy[runnerId] = inviterId;
+    });
+  }
+
+  async invitedCount(runnerId: string) {
+    const db = this.read();
+    return Object.entries(db.invitedBy).filter(([who, by]) => by === runnerId && db.runners.some((r) => r.id === who)).length;
   }
 
   async isDemoRunner(runnerId: string) {

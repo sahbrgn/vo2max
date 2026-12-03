@@ -159,6 +159,17 @@ export interface Store {
   listActivities(runnerId: string): Promise<Activity[]>;
   deleteActivity(runnerId: string, activityId: string): Promise<StoreResult<null>>;
 
+  // --- Fase 6: promemoria dopo la corsa, inviti, badge ---
+
+  /** Le uscite partite tra `from` e `to` non ancora "seguite" (promemoria del c'ero): le segna. */
+  takeFollowups(from: Date, to: Date): Promise<Run[]>;
+  /** Tutte le uscite già partite a cui il runner era iscritto (con c'ero, applausi, chiudifila), per i badge. */
+  pastRunsOf(runnerId: string): Promise<Run[]>;
+  /** Chi ha invitato questo runner (una volta sola, mai sé stesso). */
+  setInvitedBy(runnerId: string, inviterId: string): Promise<void>;
+  /** Quante persone ha portato nel club con il suo invito. */
+  invitedCount(runnerId: string): Promise<number>;
+
   /** Vero se il runner esiste e non appartiene a nessun account (runner di esempio). */
   isDemoRunner(runnerId: string): Promise<boolean>;
 }
