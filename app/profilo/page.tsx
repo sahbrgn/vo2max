@@ -14,6 +14,7 @@ import { NotifyBox } from "../../components/NotifyBox";
 import { MyRuns } from "../../components/MyRuns";
 import { BadgesBox } from "../../components/BadgesBox";
 import { BuddiesBox } from "../../components/Buddies";
+import { VerifyBox } from "../../components/Verified";
 import { DreamSelect } from "../../components/DreamSelect";
 import { applyTheme, readTheme, type ThemeChoice } from "../../components/theme";
 import { DEMO_RUNNER_IDS } from "../../lib/demo";
@@ -64,6 +65,7 @@ function Profile() {
               </span>
             </p>
           )}
+          {me && <VerifyBox me={runners.get(me.id) ?? me} />}
           {me && <BadgesBox />}
           {me && (
             <Link href="/statistiche" className="card link-card">

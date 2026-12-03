@@ -320,6 +320,8 @@ export function buildSeed(now = new Date()): Db {
       description: "Tre giri del parco con calma, poi stretching.",
       // Paolo non ha ancora confermato: nella demo vede "Eri all'uscita?".
       checkins: checkins(["u-giulia", "u-chiara", "u-sara", "u-fede"]),
+      // Uscita serale: tre sono già a casa, Sara e Paolo non l'hanno ancora segnalato.
+      homeSafe: ["u-giulia", "u-chiara", "u-fede"],
       reactions: [
         { emoji: "🔥", by: ["u-marco", "u-elena", "u-chiara"] },
         { emoji: "👏", by: ["u-luca", "u-anna"] },
@@ -420,5 +422,17 @@ export function buildSeed(now = new Date()): Db {
   const sempione = runs.find((r) => r.title.startsWith("Uscita facile Parco Sempione"));
   if (sempione) sempione.routeId = "demo-route-sempione";
 
-  return { runners, runs, groupMessages, clubRoutes };
+  // "Garantisco io" dopo aver corso insieme: Giulia, Marco e Luca sono verificati, Sara ha una conferma su due.
+  const serale = runs.find((r) => r.title === "Easy serale all'Arco della Pace")!.id;
+  const vouches = [
+    { from: "u-chiara", to: "u-giulia", runId: serale },
+    { from: "u-sara", to: "u-giulia", runId: serale },
+    { from: "u-giulia", to: "u-sara", runId: serale },
+    { from: "u-elena", to: "u-marco", runId: serale },
+    { from: "u-luca", to: "u-marco", runId: serale },
+    { from: "u-marco", to: "u-luca", runId: serale },
+    { from: "u-fede", to: "u-luca", runId: serale },
+  ];
+
+  return { runners, runs, groupMessages, clubRoutes, vouches };
 }

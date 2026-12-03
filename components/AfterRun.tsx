@@ -9,6 +9,7 @@ import { ActivityUpload } from "./ActivityUpload";
 import type { Run, Runner } from "../lib/types";
 import { useApp } from "./AppState";
 import { Avatar } from "./Avatar";
+import { VerifiedMark } from "./Verified";
 import { Icon } from "./Icon";
 
 export const photoUrl = (runId: string, photoId: string) => `/api/runs/${runId}/photos/${photoId}`;
@@ -41,6 +42,9 @@ export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; on
     }
   }
 
+  const { vouched } = useApp();
+  const canVouch = !!me && !!run.checkins?.some((c) => c.runnerId === me.id && c.present);
+  const vouch = (to: string) => act(`v-${to}`, () => call(`/api/runs/${run.id}/vouch`, { to, on: !vouched.has(to) }));
   const cheer = (to: string) => act(`c-${to}`, () => call(`/api/runs/${run.id}/cheer`, { to, on: !gave(to) }));
 
   async function addPhotos(files: FileList | null) {
@@ -131,8 +135,22 @@ export function AfterRun({ run, me, onStory }: { run: Run; me: Runner | null; on
                     <li key={pid}>
                       <Avatar runner={p} size={38} />
                       <div>
-                        <b>{p.name}</b>
+                        <b>
+                          {p.name}
+                          <VerifiedMark runner={p} />
+                        </b>
                         <small>{n === 0 ? "Ancora nessun applauso" : n === 1 ? "1 applauso" : `${n} applausi`}</small>
+                        {canVouch && (
+                          <button
+                            className={`vouch-btn ${vouched.has(pid) ? "on" : ""}`}
+                            aria-pressed={vouched.has(pid)}
+                            disabled={busy === `v-${pid}`}
+                            onClick={() => vouch(pid)}
+                          >
+                            <Icon name={vouched.has(pid) ? "check" : "shield"} size={13} stroke={2.4} />
+                            {vouched.has(pid) ? "Garantito da te" : "Garantisco io"}
+                          </button>
+                        )}
                       </div>
                       <button
                         className={`btn btn-sm cheer-btn ${on ? "on" : ""}`}

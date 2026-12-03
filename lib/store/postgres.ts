@@ -24,6 +24,7 @@ import type { RunInput, RunnerInput } from "../validate";
 import { groupReactions } from "../reactions";
 import { DUPLICATE_MS, LINK_AFTER_MS, LINK_BEFORE_MS, matchRun, type ActivityInput } from "../activity";
 import type { ClubRouteInput } from "../routes";
+import { homeWindowOpen, isEveningRun } from "../safehome";
 import {
   ERR,
   MAX_PHOTOS_EACH,
@@ -74,7 +75,7 @@ const toGroupMessage = (m: Row): GroupMessage => ({
   at: iso(m.at),
 });
 
-function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[], cheers: Cheer[] = [], photos: RunPhoto[] = [], checkins: Checkin[] = [], reactions: Reaction[] = [], paceChoices: PaceChoice[] = []): Run {
+function toRun(r: Row, participants: string[], messages: Message[], waitlist: string[], cheers: Cheer[] = [], photos: RunPhoto[] = [], checkins: Checkin[] = [], reactions: Reaction[] = [], paceChoices: PaceChoice[] = [], homeSafe: string[] = []): Run {
   const paceGroups = Array.isArray(r.paceGroups) && r.paceGroups.length ? (r.paceGroups as unknown[]).map(Number) : undefined;
   return {
     id: String(r.id),
@@ -101,6 +102,7 @@ function toRun(r: Row, participants: string[], messages: Message[], waitlist: st
     photos: photos.length ? photos : undefined,
     checkins: checkins.length ? checkins : undefined,
     reactions: reactions.length ? reactions : undefined,
+    homeSafe: homeSafe.length ? homeSafe : undefined,
     paceGroups,
     paceChoices: paceGroups && paceChoices.length ? paceChoices : undefined,
     createdAt: iso(r.createdAt),
@@ -191,6 +193,7 @@ export class PostgresStore implements Store {
     const reacts = await sql`select run_id, runner_id, emoji from run_reactions where run_id in ${sql(ids)} order by at, runner_id`;
     const msgReacts = await this.messageReactionsOf(sql, msgs.map((m) => String(m.id)));
     const choices = await sql`select run_id, runner_id, pace from run_pace_choices where run_id in ${sql(ids)} order by runner_id`;
+    const home = await sql`select run_id, runner_id from run_home where run_id in ${sql(ids)} order by at, runner_id`;
     return rows.map((r) =>
       toRun(
         r,
@@ -202,6 +205,7 @@ export class PostgresStore implements Store {
         checkins.get(String(r.id)),
         groupReactions(reacts.filter((x) => x.runId === r.id).map((x) => ({ runnerId: String(x.runnerId), emoji: String(x.emoji) }))),
         choices.filter((c) => c.runId === r.id).map((c) => ({ runnerId: String(c.runnerId), pace: Number(c.pace) })),
+        home.filter((h) => h.runId === r.id).map((h) => String(h.runnerId)),
       ),
     );
   }
@@ -239,11 +243,14 @@ export class PostgresStore implements Store {
       select * from runs where starts_at > now() - interval '7 days' order by starts_at`;
     const received = await this.sql`select to_id, count(*)::int as n from run_cheers group by to_id`;
     const byRunner = new Map(received.map((c) => [String(c.toId), Number(c.n)]));
+    const vouched = await this.sql`select to_id, count(*)::int as n from vouches group by to_id`;
+    const vouchesOf = new Map(vouched.map((v) => [String(v.toId), Number(v.n)]));
     return {
       runners: runners.map((r) => {
         const runner = toRunner(r);
         const n = byRunner.get(runner.id);
-        return n ? { ...runner, cheersReceived: n } : runner;
+        const v = vouchesOf.get(runner.id);
+        return { ...runner, ...(n ? { cheersReceived: n } : {}), ...(v ? { vouches: v } : {}) };
       }),
       runs: await this.runsWithDetails(this.sql, runs),
     };
@@ -510,7 +517,7 @@ export class PostgresStore implements Store {
         await tx`insert into club_routes ${tx({ ...cols, route: tx.json(route) })}`;
       }
       for (const run of db.runs) {
-        const { participants, messages, waitlist, cheers, checkins, reactions, paceChoices, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
+        const { participants, messages, waitlist, cheers, checkins, reactions, paceChoices, homeSafe, photos: _p, photoCount: _pc, hasMeetingDetail: _h, ...cols } = run;
         await tx`insert into runs ${tx(cols)}`;
         for (const [i, w] of (waitlist ?? []).entries()) {
           const addedAt = new Date(new Date(run.createdAt).getTime() + i * 1000);
@@ -529,6 +536,9 @@ export class PostgresStore implements Store {
             await tx`insert into run_reactions ${tx({ runId: run.id, runnerId: by, emoji: x.emoji, at })}`;
           }
         }
+        for (const h of homeSafe ?? []) {
+          await tx`insert into run_home ${tx({ runId: run.id, runnerId: h, at: run.startsAt })}`;
+        }
         for (const c of paceChoices ?? []) {
           await tx`insert into run_pace_choices ${tx({ runId: run.id, runnerId: c.runnerId, pace: c.pace })}`;
         }
@@ -539,6 +549,9 @@ export class PostgresStore implements Store {
           await tx`insert into run_cheers ${tx({ runId: run.id, fromId: c.from, toId: c.to, at: run.startsAt })}`;
         }
       }
+      const seedIds = db.runners.map((r) => r.id);
+      await tx`delete from vouches where from_id in ${tx(seedIds)} and to_id in ${tx(seedIds)}`;
+      for (const v of db.vouches ?? []) await tx`insert into vouches ${tx({ fromId: v.from, toId: v.to, runId: v.runId })}`;
       for (const r of db.runners) await joinGroup(tx, r.neighborhood, r.id);
       await tx`delete from group_messages where id like 'demo-%'`;
       for (const m of db.groupMessages ?? []) {
@@ -816,6 +829,46 @@ export class PostgresStore implements Store {
       else await tx`delete from run_reactions where run_id = ${runId} and runner_id = ${runnerId} and emoji = ${emoji}`;
       return ok(await this.loadRun(tx, runId));
     });
+  }
+
+  async setHome(runId: string, runnerId: string, home: boolean): Promise<StoreResult<Run>> {
+    return this.sql.begin(async (tx) => {
+      const [run] = await tx`select starts_at from runs where id = ${runId}`;
+      if (!run) return ERR.runNotFound();
+      const r = { startsAt: iso(run.startsAt) };
+      if (!isEveningRun(r)) return ERR.notEvening();
+      if (!homeWindowOpen(r)) return ERR.homeClosed();
+      const [joined] = await tx`select 1 from run_participants where run_id = ${runId} and runner_id = ${runnerId}`;
+      if (!joined) return ERR.notJoined();
+      if (home) {
+        await tx`insert into run_home ${tx({ runId, runnerId })} on conflict do nothing`;
+        await tx`insert into run_checkins ${tx({ runId, runnerId, present: true })} on conflict do nothing`;
+      } else await tx`delete from run_home where run_id = ${runId} and runner_id = ${runnerId}`;
+      return ok(await this.loadRun(tx, runId));
+    }) as Promise<StoreResult<Run>>;
+  }
+
+  async setVouch(runId: string, fromId: string, toId: string, on: boolean): Promise<StoreResult<null>> {
+    if (!on) {
+      await this.sql`delete from vouches where from_id = ${fromId} and to_id = ${toId}`;
+      return ok(null);
+    }
+    const [run] = await this.sql`select starts_at from runs where id = ${runId}`;
+    if (!run) return ERR.runNotFound();
+    if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+    if (fromId === toId) return ERR.selfVouch();
+    const [check] = await this.sql`
+      select
+        exists (select 1 from run_checkins c join run_participants p on p.run_id = c.run_id and p.runner_id = c.runner_id
+                where c.run_id = ${runId} and c.runner_id = ${fromId} and c.present) as present,
+        exists (select 1 from run_participants where run_id = ${runId} and runner_id = ${toId}) as other`;
+    if (!check.present || !check.other) return ERR.vouchNotThere();
+    await this.sql`insert into vouches ${this.sql({ fromId, toId, runId })} on conflict do nothing`;
+    return ok(null);
+  }
+
+  async vouchedBy(runnerId: string): Promise<string[]> {
+    return (await this.sql`select to_id from vouches where from_id = ${runnerId} order by at`).map((r) => String(r.toId));
   }
 
   async addClubRoute(runnerId: string, input: ClubRouteInput): Promise<StoreResult<ClubRoute>> {

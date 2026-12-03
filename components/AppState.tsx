@@ -11,6 +11,7 @@ interface Me {
   demo: boolean;
   blocked: string[];
   reported: string[];
+  vouched?: string[];
 }
 
 interface AppState {
@@ -27,6 +28,8 @@ interface AppState {
   blocked: Set<string>;
   /** Messaggi che ho segnalato: li nascondo subito. */
   reported: Set<string>;
+  /** Runner per cui ho garantito ("Garantisco io"). */
+  vouched: Set<string>;
   refresh: () => Promise<void>;
   /** Invia JSON e aggiorna i dati. Lancia un Error con il messaggio del server. */
   call: <T>(url: string, body?: unknown, method?: string) => Promise<T>;
@@ -91,6 +94,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       demo: who.demo,
       blocked,
       reported: new Set(who.reported ?? []),
+      vouched: new Set(who.vouched ?? []),
       refresh,
       call,
     };

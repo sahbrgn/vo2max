@@ -21,6 +21,8 @@ import { PaceGroupsBox } from "../../../components/PaceGroupsBox";
 import { SeriesJoin } from "../../../components/FixedRuns";
 import { BuddyLine } from "../../../components/Buddies";
 import { RunRouteRow } from "../../../components/RunRouteRow";
+import { SafeHomeCard, SafeHomeNote } from "../../../components/SafeHome";
+import { VerifiedMark } from "../../../components/Verified";
 import { SAFETY_ICON, SAFETY_LABEL, safetyTags, womenOnlyLocked } from "../../../lib/safety";
 import { RUN_TYPE_LABEL, type Run } from "../../../lib/types";
 import { AfterRun, photoUrl } from "../../../components/AfterRun";
@@ -321,6 +323,8 @@ export default function RunPage() {
         </p>
       )}
 
+      <SafeHomeNote run={run} />
+
       <PaceGroupsBox run={run} me={me} runners={runners} />
 
       {run.womenOnly && (
@@ -408,6 +412,7 @@ export default function RunPage() {
                   <div>
                     <b>
                       {p.name}
+                      <VerifiedMark runner={p} />
                       {pid === run.organizerId && <span className="muted small"> · organizza</span>}
                       {pid === run.sweeperId && <span className="muted small"> · chiudifila</span>}
                       {pid === me?.id && <span className="muted small"> · tu</span>}
@@ -424,6 +429,8 @@ export default function RunPage() {
           </ul>
         </details>
       </section>
+
+      {past && <SafeHomeCard run={run} me={me} />}
 
       {past && <AfterRun run={run} me={me} onStory={() => setStory(true)} />}
 

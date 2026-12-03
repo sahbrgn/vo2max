@@ -3,8 +3,8 @@ import type { Db, Run, Runner } from "./types";
 /** Il punto di ritrovo esatto e le foto dell'uscita li vedono solo gli iscritti (chi c'era). */
 export function publicRun(run: Run, viewerId: string | null | undefined): Run {
   if (viewerId && run.participants.includes(viewerId)) return run;
-  if (!run.meetingDetail && !run.photos) return run;
-  const { meetingDetail, photos, ...rest } = run;
+  if (!run.meetingDetail && !run.photos && !run.homeSafe) return run;
+  const { meetingDetail, photos, homeSafe: _home, ...rest } = run;
   return {
     ...rest,
     ...(meetingDetail ? { hasMeetingDetail: true } : {}),

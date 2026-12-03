@@ -26,6 +26,8 @@ export interface Runner {
   avatarVersion?: string;
   /** Applausi ricevuti in tutte le uscite. */
   cheersReceived?: number;
+  /** Quanti runner, dopo aver corso insieme, garantiscono per lui/lei. */
+  vouches?: number;
   createdAt: string;
 }
 
@@ -83,6 +85,8 @@ export interface Run {
   checkins?: Checkin[];
   /** Reazioni (emoji) di chiunque, come su Slack. */
   reactions?: Reaction[];
+  /** Uscite serali: chi ha segnalato "Sono a casa" (lo vedono solo gli iscritti). */
+  homeSafe?: string[];
   /** Percorso del club su cui si corre (vedi /percorsi). */
   routeId?: string;
   /** Sottogruppi per ritmo (secondi al km, dal più veloce): stesso ritrovo, gruppi diversi. */
@@ -97,6 +101,13 @@ export interface Run {
 export interface Cheer {
   from: string;
   to: string;
+}
+
+/** "Garantisco io": `from` ha corso con `to` nell'uscita `runId` e garantisce per lui/lei. */
+export interface Vouch {
+  from: string;
+  to: string;
+  runId: string;
 }
 
 /** Il sottogruppo di ritmo scelto da un iscritto. */
@@ -184,6 +195,8 @@ export interface Db {
   groupMessages?: GroupMessage[];
   /** Solo nei dati dimostrativi: percorsi del club di esempio. */
   clubRoutes?: ClubRoute[];
+  /** Solo nei dati dimostrativi: chi garantisce per chi. */
+  vouches?: Vouch[];
 }
 
 /** Messaggio nella chat di un gruppo di zona. */

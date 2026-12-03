@@ -284,6 +284,25 @@ create table if not exists club_routes (
 );
 alter table runs add column if not exists route_id text references club_routes (id) on delete set null;
 
+-- Fase 9: "Sono a casa" dopo le uscite serali, e "Garantisco io" per il profilo verificato.
+create table if not exists run_home (
+  run_id    text not null references runs (id) on delete cascade,
+  runner_id text not null references runners (id) on delete cascade,
+  at        timestamptz not null default now(),
+  primary key (run_id, runner_id)
+);
+create table if not exists vouches (
+  from_id text not null references runners (id) on delete cascade,
+  to_id   text not null references runners (id) on delete cascade,
+  run_id  text references runs (id) on delete set null,
+  at      timestamptz not null default now(),
+  primary key (from_id, to_id),
+  check (from_id <> to_id)
+);
+create index if not exists vouches_to_idx on vouches (to_id);
+
+alter table run_home enable row level security;
+alter table vouches enable row level security;
 alter table run_pace_choices enable row level security;
 alter table club_routes enable row level security;
 alter table run_cheers enable row level security;

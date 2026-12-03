@@ -4,6 +4,7 @@ import { buildSeed } from "../seed";
 import { DUPLICATE_MS, matchRun, type ActivityInput } from "../activity";
 import { groupReactions } from "../reactions";
 import type { ClubRouteInput } from "../routes";
+import { homeWindowOpen, isEveningRun } from "../safehome";
 import { DEFAULT_NOTIFY, type Activity, type ClubRoute, type Db, type GroupDetail, type GroupMessage, type GroupSummary, type NotifyPrefs, type PushSub, type Run, type Runner } from "../types";
 import {
   ERR,
@@ -88,9 +89,11 @@ interface FileDb {
   messageReactions: { messageId: string; runnerId: string; emoji: string; at: string }[];
   invitedBy: Record<string, string>;
   clubRoutes: ClubRoute[];
+  home: { runId: string; runnerId: string; at: string }[];
+  vouches: { from: string; to: string; runId: string; at: string }[];
 }
 
-const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [], clubRoutes: [] };
+const EMPTY = { accounts: [], sessions: [], loginTokens: [], groupMembers: [], groupMessages: [], reports: [], blocks: [], contentReports: [], avatars: {}, pushSubs: [], notifyPrefs: {}, reminded: [], cheers: [], runPhotos: [], checkins: [], activities: [], followedUp: [], invitedBy: {}, reactions: [], messageReactions: [], clubRoutes: [], home: [], vouches: [] };
 
 /**
  * Archivio su file JSON locale, precaricato con dati di esempio al primo avvio.
@@ -137,8 +140,14 @@ export class FileStore implements Store {
     const hidden = this.hiddenIds(db);
     const received = new Map<string, number>();
     for (const c of db.cheers) received.set(c.to, (received.get(c.to) ?? 0) + 1);
+    const vouched = new Map<string, number>();
+    for (const v of db.vouches) vouched.set(v.to, (vouched.get(v.to) ?? 0) + 1);
     return {
-      runners: db.runners.map((r) => (received.has(r.id) ? { ...r, cheersReceived: received.get(r.id) } : r)),
+      runners: db.runners.map((r) => ({
+        ...r,
+        ...(received.has(r.id) ? { cheersReceived: received.get(r.id) } : {}),
+        ...(vouched.has(r.id) ? { vouches: vouched.get(r.id) } : {}),
+      })),
       runs: db.runs.map((r) =>
         this.withExtras(db, { ...r, messages: r.messages.filter((m) => !hidden.has(m.id)).map((m) => this.withMsgReactions(db, m)) }),
       ),
@@ -156,8 +165,10 @@ export class FileStore implements Store {
     const photos = db.runPhotos.filter((p) => p.runId === run.id).map(({ id, authorId, at }) => ({ id, authorId, at }));
     const checkins = db.checkins.filter((c) => c.runId === run.id).map(({ runnerId, present }) => ({ runnerId, present }));
     const reactions = groupReactions(db.reactions.filter((r) => r.runId === run.id));
+    const homeSafe = db.home.filter((h) => h.runId === run.id).map((h) => h.runnerId);
     return {
       ...run,
+      ...(homeSafe.length ? { homeSafe } : {}),
       ...(cheers.length ? { cheers } : {}),
       ...(photos.length ? { photos } : {}),
       ...(checkins.length ? { checkins } : {}),
@@ -639,6 +650,8 @@ export class FileStore implements Store {
         db.reactions = db.reactions.filter((r) => r.runnerId !== rid && gone.has(r.runId));
         db.messageReactions = db.messageReactions.filter((r) => r.runnerId !== rid);
         db.activities = db.activities.filter((a) => a.runnerId !== rid);
+        db.home = db.home.filter((h) => h.runnerId !== rid && gone.has(h.runId));
+        db.vouches = db.vouches.filter((v) => v.from !== rid && v.to !== rid);
         const routesGone = new Set(db.clubRoutes.filter((r) => r.authorId === rid).map((r) => r.id));
         db.clubRoutes = db.clubRoutes.filter((r) => r.authorId !== rid);
         for (const r of db.runs) if (r.routeId && routesGone.has(r.routeId)) delete r.routeId;
@@ -718,6 +731,43 @@ export class FileStore implements Store {
       if (on) db.reactions.push({ runId, runnerId, emoji, at: new Date().toISOString() });
       return ok(this.withExtras(db, run));
     });
+  }
+
+  async setHome(runId: string, runnerId: string, home: boolean) {
+    return this.update((db) => {
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (!isEveningRun(run)) return ERR.notEvening();
+      if (!homeWindowOpen(run)) return ERR.homeClosed();
+      if (!wasThere(run, runnerId)) return ERR.notJoined();
+      db.home = db.home.filter((h) => !(h.runId === runId && h.runnerId === runnerId));
+      if (home) {
+        db.home.push({ runId, runnerId, at: new Date().toISOString() });
+        if (!db.checkins.some((c) => c.runId === runId && c.runnerId === runnerId)) setCheckinRow(db, runId, runnerId, true);
+      }
+      return ok(this.withExtras(db, run));
+    });
+  }
+
+  async setVouch(runId: string, fromId: string, toId: string, on: boolean) {
+    return this.update((db) => {
+      if (!on) {
+        db.vouches = db.vouches.filter((v) => !(v.from === fromId && v.to === toId));
+        return ok(null);
+      }
+      const run = db.runs.find((r) => r.id === runId);
+      if (!run) return ERR.runNotFound();
+      if (new Date(run.startsAt) > new Date()) return ERR.notStarted();
+      if (fromId === toId) return ERR.selfVouch();
+      const present = db.checkins.some((c) => c.runId === runId && c.runnerId === fromId && c.present);
+      if (!present || !wasThere(run, fromId) || !wasThere(run, toId)) return ERR.vouchNotThere();
+      if (!db.vouches.some((v) => v.from === fromId && v.to === toId)) db.vouches.push({ from: fromId, to: toId, runId, at: new Date().toISOString() });
+      return ok(null);
+    });
+  }
+
+  async vouchedBy(runnerId: string) {
+    return this.read().vouches.filter((v) => v.from === runnerId).map((v) => v.to);
   }
 
   async addClubRoute(runnerId: string, input: ClubRouteInput) {
@@ -829,7 +879,16 @@ function joinGroup(db: FileDb, zoneId: string, runnerId: string) {
 function applySeed(db: FileDb, seed: Db) {
   const seedRunnerIds = new Set(seed.runners.map((r) => r.id));
   db.runners = [...db.runners.filter((r) => !seedRunnerIds.has(r.id)), ...seed.runners];
-  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, checkins: _k, reactions: _r, ...r }) => r)];
+  db.runs = [...db.runs.filter((r) => !r.id.startsWith("demo-")), ...seed.runs.map(({ cheers: _c, photos: _p, checkins: _k, reactions: _r, homeSafe: _h, ...r }) => r)];
+  db.home = [
+    ...db.home.filter((h) => !h.runId.startsWith("demo-")),
+    ...seed.runs.flatMap((r) => (r.homeSafe ?? []).map((runnerId) => ({ runId: r.id, runnerId, at: r.startsAt }))),
+  ];
+  const seedIds = new Set(seed.runners.map((r) => r.id));
+  db.vouches = [
+    ...db.vouches.filter((v) => !(seedIds.has(v.from) && seedIds.has(v.to))),
+    ...(seed.vouches ?? []).map((v) => ({ ...v, at: new Date().toISOString() })),
+  ];
   db.cheers = [
     ...db.cheers.filter((c) => !c.runId.startsWith("demo-")),
     ...seed.runs.flatMap((r) => (r.cheers ?? []).map((c) => ({ runId: r.id, ...c, at: r.startsAt }))),

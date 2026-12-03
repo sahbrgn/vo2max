@@ -3448,3 +3448,124 @@ details.more summary::-webkit-details-marker {
 .stat-row > b {
   text-align: right;
 }
+
+/* --- Fase 9: "Sono a casa", profilo verificato --- */
+.verified-mark {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 4px;
+  color: var(--text);
+}
+.verify-box {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.verify-box > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.verify-ico,
+.safe-home-ico {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.verify-box.on .verify-ico,
+.safe-home.on .safe-home-ico {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.verify-steps {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.verify-steps span {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.verify-steps span.on {
+  background: var(--accent);
+}
+.vouch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--chip-line);
+  background: var(--chip-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: fit-content;
+}
+.vouch-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.safe-home-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.safe-home-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.safe-home-btn {
+  width: 100%;
+  margin-top: 14px;
+}
+.safe-home-list {
+  list-style: none;
+  margin: 14px 0 6px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.safe-home-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.9rem;
+  opacity: 0.6;
+}
+.safe-home-list li.on {
+  opacity: 1;
+}
+.safe-home-list li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.safe-home-list .safe-home-state {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--muted);
+}
+.safe-home-list li.on .safe-home-state {
+  color: var(--text);
+}

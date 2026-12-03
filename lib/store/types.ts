@@ -39,6 +39,10 @@ export const ERR = {
   notJoined: () => fail("Non eri iscritto a questa uscita.", 403),
   joinFirst: () => fail("Iscriviti all'uscita per scegliere il gruppo.", 403),
   badPaceGroup: () => fail("Gruppo di ritmo non valido.", 400),
+  homeClosed: () => fail("\"Sono a casa\" si segnala dopo la partenza, fino al giorno dopo.", 400),
+  notEvening: () => fail("\"Sono a casa\" è per le uscite serali.", 400),
+  selfVouch: () => fail("Non puoi garantire per te stesso.", 400),
+  vouchNotThere: () => fail("Puoi garantire solo per chi ha corso con te, dopo aver confermato \"c'ero\".", 403),
   routeNotFound: () => fail("Percorso non trovato.", 404),
   notRouteAuthor: () => fail("Solo chi ha pubblicato il percorso può toglierlo.", 403),
   seriesNotFound: () => fail("Uscita fissa non trovata.", 404),
@@ -174,6 +178,15 @@ export interface Store {
 
   /** Un iscritto sceglie il suo sottogruppo di ritmo, prima della partenza. */
   setPaceGroup(runId: string, runnerId: string, pace: number): Promise<StoreResult<Run>>;
+
+  // --- Fase 9: "Sono a casa" e profilo verificato ---
+
+  /** Uscita serale: un iscritto segnala che è arrivato a casa (e conferma il "c'ero" se manca). */
+  setHome(runId: string, runnerId: string, home: boolean): Promise<StoreResult<Run>>;
+  /** "Garantisco io": chi c'era garantisce per un altro iscritto della stessa uscita (una volta per persona). */
+  setVouch(runId: string, fromId: string, toId: string, on: boolean): Promise<StoreResult<null>>;
+  /** Per chi ho garantito. */
+  vouchedBy(runnerId: string): Promise<string[]>;
 
   // --- Fase 8: percorsi del club ---
 

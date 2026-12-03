@@ -6,6 +6,7 @@ import { namesLine } from "../lib/buddies";
 import type { Run, Runner } from "../lib/types";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { VerifiedMark } from "./Verified";
 
 let cache: { me: string; at: number; promise: Promise<Buddy[]> } | null = null;
 
@@ -73,7 +74,10 @@ export function BuddiesBox({ me, runners }: { me: Runner; runners: Map<string, R
             return (
               <div key={b.runnerId} className="buddy">
                 <Avatar runner={r} size={48} />
-                <b>{r.name.split(" ")[0]}</b>
+                <b>
+                  {r.name.split(" ")[0]}
+                  <VerifiedMark runner={r} size={13} />
+                </b>
                 <small>{b.together === 1 ? "1 uscita" : `${b.together} uscite`}</small>
               </div>
             );

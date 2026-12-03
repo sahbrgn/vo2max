@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildSeed } from "../lib/seed";
+import { romeDayAt } from "../lib/time";
+import type { Run } from "../lib/types";
 import { FileStore } from "../lib/store/file";
 import { PostgresStore } from "../lib/store/postgres";
 import type { Store } from "../lib/store/types";
@@ -621,6 +623,65 @@ function contract(name: string, make: () => Promise<Store>, teardown: () => Prom
       expect(await store.deleteClubRoute(added.value.id, me.id)).toMatchObject({ ok: false, status: 404 });
     });
 
+    it("sono a casa e garantisco io: solo chi c'era, verificato con 2 conferme", async () => {
+      // Un'uscita serale partita alle 18:30 più recenti (sempre nelle ultime 24 ore).
+      const now = new Date();
+      let start = romeDayAt(now, 0, 18, 30);
+      if (start > now) start = romeDayAt(now, -1, 18, 30);
+      const seed = buildSeed();
+      const evening: Run = {
+        id: "casa-test",
+        title: "Serale di prova",
+        type: "easy",
+        startsAt: start.toISOString(),
+        meetingPoint: "arco-pace",
+        distanceKm: 6,
+        paceMin: 330,
+        paceMax: 360,
+        maxParticipants: 10,
+        organizerId: "u-giulia",
+        participants: ["u-giulia", "u-sara", "u-paolo"],
+        checkins: [
+          { runnerId: "u-giulia", present: true },
+          { runnerId: "u-paolo", present: false },
+        ],
+        messages: [],
+        createdAt: start.toISOString(),
+      };
+      await store.seed({ ...seed, runs: [...seed.runs, evening] });
+
+      const home = await store.setHome(evening.id, "u-sara", true);
+      if (!home.ok) throw new Error(home.error);
+      expect(home.value.homeSafe).toEqual(["u-sara"]);
+      // Segnalare "a casa" conferma anche il "c'ero" a chi non l'aveva detto.
+      expect(home.value.checkins?.find((c) => c.runnerId === "u-sara")?.present).toBe(true);
+      expect(await store.setHome(evening.id, "u-marco", true)).toMatchObject({ ok: false, status: 403 });
+      const off = await store.setHome(evening.id, "u-sara", false);
+      expect(off.ok && off.value.homeSafe).toBeUndefined();
+      const morning = (await store.getState()).runs.find((r) => r.title === "Lungo 21 km sull'alzaia")!;
+      expect(await store.setHome(morning.id, morning.participants[0], true)).toMatchObject({ ok: false, status: 400 });
+
+      // Garantisco io: Sara è già a 1 (Giulia, nei dati demo).
+      const before = (await store.getState()).runners.find((r) => r.id === "u-sara")!;
+      expect(before.vouches).toBe(1);
+      expect((await store.getState()).runners.find((r) => r.id === "u-giulia")!.vouches).toBe(2);
+      // Paolo ha detto "non c'ero": non può garantire. Marco non era iscritto.
+      expect(await store.setVouch(evening.id, "u-paolo", "u-sara", true)).toMatchObject({ ok: false, status: 403 });
+      expect(await store.setVouch(evening.id, "u-marco", "u-sara", true)).toMatchObject({ ok: false, status: 403 });
+      expect(await store.setVouch(evening.id, "u-giulia", "u-giulia", true)).toMatchObject({ ok: false, status: 400 });
+      expect(await store.setVouch(evening.id, "u-giulia", "u-marco", true)).toMatchObject({ ok: false, status: 403 });
+      // Giulia aveva già garantito per Sara: non conta due volte.
+      expect((await store.setVouch(evening.id, "u-giulia", "u-sara", true)).ok).toBe(true);
+      expect((await store.setVouch(evening.id, "u-giulia", "u-paolo", true)).ok).toBe(true);
+      expect(await store.vouchedBy("u-giulia")).toEqual(["u-sara", "u-paolo"]);
+      const runners = (await store.getState()).runners;
+      expect(runners.find((r) => r.id === "u-sara")!.vouches).toBe(1);
+      expect(runners.find((r) => r.id === "u-paolo")!.vouches).toBe(1);
+      expect((await store.setVouch(evening.id, "u-giulia", "u-paolo", false)).ok).toBe(true);
+      expect((await store.getState()).runners.find((r) => r.id === "u-paolo")!.vouches).toBeUndefined();
+      await store.seed(buildSeed());
+    });
+
     it("notifiche: abbonamenti, preferenze e promemoria una volta sola", async () => {
       const me = await store.saveRunner(undefined, runner("Notifiche"));
       expect(await store.getNotifyPrefs(me.id)).toEqual({ zone: true, dream: true, reminder: true, devices: 0 });
@@ -714,7 +775,7 @@ const pgUrl = process.env.TEST_DATABASE_URL;
 let pg: PostgresStore | undefined;
 const resetPg = async () => {
   pg = new PostgresStore(pgUrl!);
-  await pg.sql.unsafe("drop table if exists club_routes, run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
+  await pg.sql.unsafe("drop table if exists vouches, run_home, club_routes, run_pace_choices, message_reactions, run_reactions, activities, run_checkins, run_photos, run_cheers, notify_prefs, push_subscriptions, run_waitlist, content_reports, blocks, message_reports, group_messages, group_members, sessions, login_tokens, accounts, messages, run_participants, runs, runners cascade");
   await pg.sql.unsafe(fs.readFileSync(path.join(__dirname, "..", "db", "schema.sql"), "utf8"));
   return pg;
 };
