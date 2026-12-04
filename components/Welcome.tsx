@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getVoice, onFirstGesture, playVoice, WELCOME_VOICE } from "../lib/voice";
+import { getVoice, onGesture, WELCOME_VOICE, welcomeMode } from "../lib/voice";
 import { useApp } from "./AppState";
 import { Omino3D } from "./Omino3D";
 
@@ -10,9 +10,9 @@ const WELCOME_VIDEO = "/benvenuto.mp4";
 
 /** Senza voce (dalla seconda volta) le frasi aspettano che lei arrivi nel video, in secondi. */
 const VOICE_AT = 4.5;
-
-const FIRST_KEY = "nafas.welcome.first";
-const SESSION_KEY = "nafas.welcome";
+/** Durata della voce del benvenuto (s). Voce e video (15 s) vanno insieme dall'istante 0. */
+const VOICE_LENGTH = 14.9;
+const VIDEO_BOOT = `try{if(document.documentElement.getAttribute('data-welcome')!=='off'){var v=document.querySelector('.welcome-video');v.poster='/benvenuto.jpg';v.muted=true;v.defaultMuted=true;v.preload='auto';v.autoplay=true;var p=v.play();p&&p.catch(function(){})}}catch(e){}`;
 
 /** Frasi a tema community e Nafas. {n} = uscite in programma. */
 const LINES = [
@@ -40,51 +40,145 @@ const COUNT_LINE = "Ci sono {n} uscite in programma. Ne scegliamo una?";
  */
 export function Welcome() {
   const { me, runs, loading } = useApp();
-  const [phase, setPhase] = useState<"off" | "on" | "out">("off");
-  const [first, setFirst] = useState(false);
+  // Il benvenuto è già nell'HTML del server: lo script nell'<head> lo nasconde con data-welcome="off"
+  // prima che la pagina compaia. Qui React lo toglie davvero.
+  const [phase, setPhase] = useState<"on" | "out" | "off">("on");
+  const [first, setFirst] = useState(true);
   const [pick, setPick] = useState(0);
   const [video, setVideo] = useState(true);
-  // Il telefono può bloccare l'audio finché non si tocca lo schermo: allora mostriamo "Ascolta".
-  const [needTap, setNeedTap] = useState(false);
-  // Quando (in secondi da adesso) parte il saluto; `run` cambia se lo si fa ripartire.
+  // L'invito ad ascoltare è visibile da subito. Sparisce se la voce parte da sola o al primo tocco.
+  const [invite, setInvite] = useState(true);
+  // Dopo il tocco, finché la voce non suona davvero: rotellina brevissima.
+  const [buffering, setBuffering] = useState(false);
+  // Le frasi: `offset` = secondi da adesso all'inizio del saluto (negativo se è già iniziato).
   const [run, setRun] = useState(0);
   const [offset, setOffset] = useState<number | null>(null);
-  // Voce richiesta ma non ancora partita (scaricamento): un indicatore brevissimo.
-  const [buffering, setBuffering] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const videoEl = useRef<HTMLVideoElement>(null);
-  // Quando un tocco ha appena fatto partire la voce: quel tocco non deve anche chiudere il benvenuto.
+  // Orologio del saluto (performance.now() all'istante 0): video, voce e frasi seguono questo.
+  const clock = useRef<number | null>(null);
+  const voiceOn = useRef(false);
+  const attempt = useRef(0);
+  // Quando un tocco ha appena acceso la voce: quel tocco non deve anche chiudere il benvenuto.
   const startedByTap = useRef(0);
+  const fallback = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const elapsed = () => (clock.current === null ? 0 : (performance.now() - clock.current) / 1000);
+
+  /** Fa partire (o riparte) l'orologio: le frasi ricominciano dal punto giusto. */
+  function startClock(at = 0) {
+    clock.current = performance.now() - at * 1000;
+    setOffset(-at);
+    setRun((r) => r + 1);
+  }
+
+  /** La voce al punto in cui è il saluto. La promessa fallisce se il telefono la blocca. */
+  function startVoice(): Promise<void> {
+    const a = audio.current;
+    if (!a) return Promise.reject(new Error("niente voce"));
+    if (clock.current === null) startClock(0);
+    // Tocco dopo la fine della voce: si ricomincia tutto da capo, insieme.
+    if (elapsed() > VOICE_LENGTH - 0.5) {
+      startClock(0);
+      const v = videoEl.current;
+      if (v) {
+        v.currentTime = 0;
+        void v.play().catch(() => {});
+      }
+    }
+    try {
+      a.currentTime = elapsed();
+    } catch {
+      /* non ancora caricata: si allinea quando inizia a suonare */
+    }
+    return a.play();
+  }
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.has("nobenvenuto")) return;
-    const force = params.has("benvenuto");
-    let seen = false;
-    let isFirst = false;
-    try {
-      seen = sessionStorage.getItem(SESSION_KEY) === "1";
-      sessionStorage.setItem(SESSION_KEY, "1");
-      if (localStorage.getItem(FIRST_KEY) !== "1") {
-        isFirst = true;
-        localStorage.setItem(FIRST_KEY, "1");
-      }
-    } catch {
-      /* senza storage lo mostriamo comunque */
-    }
-    if (seen && !force) return;
-    if (isFirst) {
-      setFirst(true);
-      // La voce si scarica subito (lo script nell'<head> l'ha già avviata alla prima visita).
-      audio.current = getVoice(WELCOME_VOICE);
+    const mode = welcomeMode();
+    if (mode === "off") {
+      setPhase("off");
+      return;
     }
     setPick(Math.floor(Math.random() * (LINES.length + 1)));
-    // Nell'app installata aspettiamo che sparisca il logo di avvio.
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const t = setTimeout(() => setPhase("on"), standalone ? 1300 : 350);
-    return () => clearTimeout(t);
+    if (mode === "again") {
+      setFirst(false);
+      setInvite(false);
+      const v = videoEl.current;
+      if (v) {
+        v.muted = true;
+        if (!v.poster) v.poster = "/benvenuto.jpg";
+        if (v.paused) void v.play().catch(() => {});
+        else onVideoPlaying();
+      }
+      return;
+    }
+    // Il video di solito è già partito dallo script nell'HTML; altrimenti parte adesso (muto).
+    const v = videoEl.current;
+    if (v) {
+      v.muted = true;
+      if (!v.poster) v.poster = "/benvenuto.jpg";
+      if (v.paused) {
+        v.preload = "auto";
+        void v.play().catch(() => {});
+      }
+    }
+    const a = getVoice(WELCOME_VOICE);
+    audio.current = a;
+    // Ogni volta che la voce inizia a suonare si rimette al punto del saluto (dopo un caricamento).
+    const onPlaying = () => {
+      setBuffering(false);
+      if (Math.abs(a.currentTime - elapsed()) > 0.3 && elapsed() < VOICE_LENGTH) a.currentTime = elapsed();
+    };
+    const onWaiting = () => voiceOn.current && setBuffering(true);
+    a.addEventListener("playing", onPlaying);
+    a.addEventListener("waiting", onWaiting);
+
+    // Il saluto parte adesso, col benvenuto. Se il browser lo permette (es. app installata su
+    // Android) la voce parte da sola; l'invito sparisce solo se play() è andato davvero.
+    startClock(v && !v.paused ? v.currentTime : 0);
+    startVoice().then(
+      () => {
+        voiceOn.current = true;
+        setInvite(false);
+        off();
+      },
+      () => {},
+    );
+
+    // Primo tocco ovunque (tranne il tasto per entrare): parte la voce e l'invito sparisce.
+    const off = onGesture((e) => {
+      if (voiceOn.current) return off();
+      if ((e.target as Element | null)?.closest?.(".welcome-go")) return;
+      startedByTap.current = Date.now();
+      setInvite(false);
+      if (a.readyState < 3) setBuffering(true);
+      const v = videoEl.current;
+      if (v?.paused) void v.play().catch(() => {});
+      const id = ++attempt.current;
+      startVoice().then(
+        () => {
+          voiceOn.current = true;
+          off();
+        },
+        () => {
+          // Su iPhone un evento dello stesso tocco può non sbloccare l'audio e il successivo sì.
+          setTimeout(() => {
+            if (!voiceOn.current && attempt.current === id) {
+              setBuffering(false);
+              setInvite(true);
+            }
+          }, 400);
+        },
+      );
+    });
+    return () => {
+      off();
+      a.removeEventListener("playing", onPlaying);
+      a.removeEventListener("waiting", onWaiting);
+      a.pause();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -94,76 +188,23 @@ export function Welcome() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Le frasi seguono la voce: ripartono nell'istante in cui la voce inizia davvero a suonare.
+  // Dalla seconda volta, senza voce: le frasi seguono il video (o partono dopo 2,5 s se non arriva).
   useEffect(() => {
-    const a = audio.current;
-    if (!a || !first) return;
-    const onPlaying = () => {
-      setBuffering(false);
-      setNeedTap(false);
-      setOffset(0);
-      setRun((r) => r + 1);
-    };
-    const onWaiting = () => setBuffering(true);
-    a.addEventListener("playing", onPlaying);
-    a.addEventListener("waiting", onWaiting);
-    return () => {
-      a.removeEventListener("playing", onPlaying);
-      a.removeEventListener("waiting", onWaiting);
-    };
-  }, [first]);
+    if (first || phase !== "on") return;
+    fallback.current = setTimeout(() => clock.current === null && startClock(0), video ? 2500 : 0);
+    return () => clearTimeout(fallback.current);
+  }, [first, phase, video]);
 
-  /** Fa partire la voce adesso. Se il telefono la blocca, partirà al primo tocco. */
-  function speak() {
-    const a = audio.current;
-    if (!a) return;
-    clearTimeout(timer.current);
-    if (a.readyState < 3) setBuffering(true);
-    playVoice(a).catch(() => {
-      setBuffering(false);
-      setNeedTap(true);
-      // Le frasi intanto partono senza voce; se poi la voce parte, ricominciano insieme.
-      setOffset((o) => (o === null ? 0 : o));
-    });
-  }
-
-  // Prima visita: la voce parte appena compare il benvenuto, senza aspettare il video.
-  useEffect(() => {
-    if (phase !== "on") return;
-    if (first) {
-      speak();
-      // Primo tocco ovunque: sblocca l'audio e fa partire la voce (tranne il tasto per entrare).
-      return onFirstGesture((e) => {
-        const a = audio.current;
-        if (!a || !a.paused || (e.target as Element | null)?.closest?.(".welcome-go")) return;
-        startedByTap.current = Date.now();
-        speak();
-      });
+  /** Il video parte: se il saluto è già in corso (prima volta) si porta al punto giusto. */
+  function onVideoPlaying() {
+    const v = videoEl.current;
+    if (!v) return;
+    if (clock.current === null) {
+      startClock(v.currentTime);
+      return;
     }
-    // Dalla seconda volta, senza voce: le frasi aspettano che lei arrivi nel video (max 2,5 s).
-    const t = setTimeout(startClock, video ? 2500 : 0);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, first]);
-
-  function startClock() {
-    if (first) return;
-    setOffset((o) => (o === null ? (video ? VOICE_AT : 1.2) : o));
-  }
-
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      audio.current?.pause();
-    },
-    [],
-  );
-
-  function listen() {
-    startedByTap.current = Date.now();
-    // Già partita col primo tocco (lo stesso tocco arriva anche qui): non ricominciare.
-    if (audio.current && !audio.current.paused) return;
-    speak();
+    const t = elapsed();
+    if (Math.abs(v.currentTime - t) > 0.3 && t < (v.duration || 0)) v.currentTime = t;
   }
 
   const upcoming = useMemo(() => runs.filter((r) => new Date(r.startsAt).getTime() > Date.now()).length, [runs]);
@@ -171,7 +212,6 @@ export function Welcome() {
   function close() {
     // Il tocco che ha appena acceso la voce non chiude il benvenuto.
     if (Date.now() - startedByTap.current < 700) return;
-    clearTimeout(timer.current);
     audio.current?.pause();
     setPhase("out");
     setTimeout(() => setPhase("off"), 300);
@@ -181,7 +221,7 @@ export function Welcome() {
 
   const name = me?.name.split(" ")[0];
   const hello = name ? `Hey ${name}!` : "Hey!";
-  // Le frasi compaiono una alla volta sopra di lei mentre corre, negli istanti in cui la voce le dice.
+  // Le frasi compaiono una alla volta, come sottotitoli, negli istanti in cui la voce le dice.
   let lines: Line[];
   if (first)
     lines = [
@@ -193,8 +233,8 @@ export function Welcome() {
     ];
   else
     lines = [
-      { text: `${hello} Che bello rivederti.`, at: 0.4 },
-      { text: pick === LINES.length && !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[pick % LINES.length], at: 3 },
+      { text: `${hello} Che bello rivederti.`, at: VOICE_AT + 0.4 },
+      { text: pick === LINES.length && !loading && upcoming > 1 ? COUNT_LINE.replace("{n}", String(upcoming)) : LINES[pick % LINES.length], at: VOICE_AT + 3 },
     ];
 
   return (
@@ -210,17 +250,18 @@ export function Welcome() {
           <video
             ref={videoEl}
             className="welcome-video"
-            poster="/benvenuto.jpg"
-            autoPlay
             muted
             playsInline
-            preload="auto"
+            preload="none"
             aria-hidden
-            onPlaying={startClock}
+            onPlaying={onVideoPlaying}
           >
             <source src="/benvenuto.webm" type="video/webm" />
             <source src={WELCOME_VIDEO} type="video/mp4" onError={() => setVideo(false)} />
           </video>
+          {/* Parte appena il browser legge l'HTML, senza aspettare JavaScript; se il benvenuto
+              è nascosto non si scarica nemmeno. */}
+          <script dangerouslySetInnerHTML={{ __html: VIDEO_BOOT }} />
         </div>
       )}
       <div className="welcome-inner" onClick={(e) => e.stopPropagation()}>
@@ -255,11 +296,10 @@ export function Welcome() {
             })}
         </div>
         <div className="omino-stage">{!video && <Omino3D fallback={<Omino />} />}</div>
-        {(needTap || buffering) && (
-          <button className="btn btn-lg welcome-listen" onClick={listen} aria-busy={buffering}>
-            {buffering ? <span className="voice-loading" aria-label="Carico la voce" /> : "🔊 Ascolta"}
-          </button>
-        )}
+        {/* Nell'HTML del server, visibile dal primo istante. Il tocco lo gestisce onGesture. */}
+        <button type="button" className="welcome-invite" hidden={!invite && !buffering} aria-busy={buffering}>
+          {buffering && !invite ? <span className="voice-loading" aria-label="Carico la voce" /> : "🔊 Tocca per ascoltare"}
+        </button>
         <button className="btn btn-primary btn-lg welcome-go" onClick={close} autoFocus>
           {first ? "Iniziamo" : "Corriamo"}
         </button>

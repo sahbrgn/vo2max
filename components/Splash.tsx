@@ -6,36 +6,19 @@ import { Logo } from "./Brand";
 /**
  * Schermata di avvio: logo "Nafas Run Club" per un istante quando l'app installata
  * si apre (una volta per sessione). Nel browser normale non compare.
+ * È già nell'HTML del server: lo script nell'<head> la accende con data-splash="on" e
+ * sparisce da sola con un'animazione CSS, senza aspettare JavaScript. Qui React la toglie.
  */
 export function Splash() {
-  const [phase, setPhase] = useState<"off" | "on" | "out">("off");
-
+  const [on, setOn] = useState(true);
   useEffect(() => {
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const force = new URLSearchParams(location.search).has("avvio");
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem("nafas.splash") === "1";
-      sessionStorage.setItem("nafas.splash", "1");
-    } catch {
-      /* senza storage la mostriamo comunque una volta */
-    }
-    if (!force && (!standalone || seen)) return;
-    setPhase("on");
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t1 = setTimeout(() => setPhase("out"), reduce ? 500 : 900);
-    const t2 = setTimeout(() => setPhase("off"), reduce ? 600 : 1300);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    if (document.documentElement.getAttribute("data-splash") !== "on") return setOn(false);
+    const t = setTimeout(() => setOn(false), 1400);
+    return () => clearTimeout(t);
   }, []);
-
-  if (phase === "off") return null;
+  if (!on) return null;
   return (
-    <div className={`splash ${phase === "out" ? "splash-out" : ""}`} aria-hidden>
+    <div className="splash" aria-hidden>
       <Logo size="lg" />
     </div>
   );

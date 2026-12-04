@@ -287,11 +287,22 @@ h3 {
   place-items: center;
   color: #ffffff;
   background: linear-gradient(180deg, #2a2a2d 0%, #141416 45%, #0a0a0b 100%);
-  transition: opacity 0.4s ease;
+  animation: splash-out 0.4s 0.9s ease forwards;
 }
-
-.splash-out {
-  opacity: 0;
+html:not([data-splash="on"]) .splash {
+  display: none;
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    animation-delay: 0.5s;
+    animation-duration: 0.1s;
+  }
 }
 
 /* Titoli con il carattere del logo */
@@ -2381,11 +2392,66 @@ details.more summary::-webkit-details-marker {
   font-weight: 700;
   font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
 }
-.welcome-listen {
+/* Il benvenuto è nell'HTML del server: lo script nell'<head> decide se si vede. */
+html[data-welcome="off"] .welcome {
+  display: none;
+}
+html[data-welcome="again"] .welcome-invite {
+  display: none;
+}
+/* Invito ad ascoltare: grande, visibile dal primo istante, pulsa piano. */
+.welcome-invite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  min-height: 64px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0a0a0b;
+  font: inherit;
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+  animation: invite-pulse 1.6s ease-in-out infinite;
+}
+.welcome-invite[hidden] {
+  display: none;
+}
+.welcome-invite[aria-busy="true"] {
   background: rgba(255, 255, 255, 0.12);
+  animation: none;
+}
+/* Finché c'è l'invito, il tasto per entrare resta in secondo piano. */
+.welcome-invite:not([hidden]):not([aria-busy="true"]) ~ .welcome-go {
+  background: transparent;
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+@keyframes invite-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45); }
+  50% { transform: scale(1.03); box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
+}
+.guide-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  animation: invite-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-invite, .guide-invite { animation: none; }
 }
 /* Voce in arrivo: una rotellina piccola, di solito si vede per un attimo. */
 .voice-loading {

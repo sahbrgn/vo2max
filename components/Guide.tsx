@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GUIDE_STEPS, GUIDE_TIPS, nextStep, type GuideStepId } from "../lib/guide";
-import { getVoice, guideVoice, onFirstGesture, playVoice } from "../lib/voice";
+import { getVoice, guideVoice, onGesture, playVoice } from "../lib/voice";
 import { useApp } from "./AppState";
 import { Icon } from "./Icon";
 import { Omino } from "./Welcome";
@@ -109,10 +109,10 @@ export function Guide() {
     return () => document.body.classList.remove("has-guide");
   }, [mode]);
 
-  // La voce: ogni frase una volta sola. Se il telefono blocca l'audio, parte al primo tocco
-  // (o con "Ascolta").
+  // La voce: ogni frase una volta sola. L'invito "Tocca per ascoltare" è nel fumetto da subito;
+  // sparisce se la voce parte da sola o al primo tocco in qualsiasi punto.
   const [muted, setMuted] = useState(false);
-  const [needTap, setNeedTap] = useState(false);
+  const [heard, setHeard] = useState<Record<string, boolean>>({});
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => setMuted(get(MUTE_KEY) === "1"), []);
   // Precarico la prossima frase già mentre c'è il benvenuto, così poi parte senza attesa.
@@ -120,38 +120,38 @@ export function Guide() {
   useEffect(() => {
     if (nextKey && !muted && get(SAID_KEY(nextKey)) !== "1") getVoice(guideVoice(nextKey));
   }, [nextKey, muted]);
+  // Questa frase va ancora detta? (letto durante il disegno: l'invito c'è dal primo istante)
+  const toSay = !!voiceKey && !muted && !heard[voiceKey] && get(SAID_KEY(voiceKey)) !== "1";
   useEffect(() => {
-    setNeedTap(false);
-    if (!voiceKey || muted || get(SAID_KEY(voiceKey)) === "1") return;
-    const a = getVoice(guideVoice(voiceKey));
+    if (!toSay || !voiceKey) return;
+    const key = voiceKey;
+    const a = getVoice(guideVoice(key));
     audio.current = a;
-    let offGesture = () => {};
-    playVoice(a)
-      .then(() => set(SAID_KEY(voiceKey), "1"))
-      .catch(() => {
-        setNeedTap(true);
-        offGesture = onFirstGesture((e) => {
-          if ((e.target as Element | null)?.closest?.(".guide-mute, .guide-close")) return;
-          listen();
-        });
-      });
-    return () => {
-      offGesture();
-      a.pause();
+    let done = false;
+    const ok = () => {
+      if (done) return;
+      done = true;
+      off();
+      set(SAID_KEY(key), "1");
+      setHeard((h) => ({ ...h, [key]: true }));
     };
+    // Prova da sola (app installata su Android); su iPhone serve un tocco.
+    playVoice(a).then(ok, () => {});
+    const off = onGesture((e) => {
+      if ((e.target as Element | null)?.closest?.(".guide-mute, .guide-close")) return;
+      if (!a.paused) return ok();
+      playVoice(a).then(ok, () => {});
+    });
+    return off;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceKey, muted]);
-
-  function listen() {
+  }, [voiceKey, toSay]);
+  // Cambia frase o la guida sparisce: la voce di prima si ferma (ma non quando è appena partita).
+  useEffect(() => {
     if (!voiceKey) return;
     const a = getVoice(guideVoice(voiceKey));
-    if (audio.current === a && !a.paused) return setNeedTap(false);
-    audio.current?.pause();
-    audio.current = a;
-    playVoice(a).catch(() => {});
-    set(SAID_KEY(voiceKey), "1");
-    setNeedTap(false);
-  }
+    return () => a.pause();
+  }, [voiceKey]);
+
   function toggleMute() {
     const m = !muted;
     set(MUTE_KEY, m ? "1" : "0");
@@ -216,9 +216,9 @@ export function Guide() {
       <div className="guide-bubble">
         {body}
         <div className="guide-voice">
-          {needTap && !muted && (
-            <button type="button" className="guide-listen" onClick={listen}>
-              <Icon name="sound" size={15} /> Ascolta
+          {toSay && (
+            <button type="button" className="guide-invite">
+              🔊 Tocca per ascoltare
             </button>
           )}
           <button type="button" className="guide-mute" onClick={toggleMute} aria-label={muted ? "Attiva la voce" : "Togli la voce"} aria-pressed={muted}>
