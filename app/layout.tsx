@@ -9,6 +9,7 @@ import { ServiceWorker } from "../components/ServiceWorker";
 import { Splash } from "../components/Splash";
 import { Welcome } from "../components/Welcome";
 import { THEME_SCRIPT } from "../components/theme";
+import { PRELOAD_VOICE_SCRIPT } from "../lib/voice";
 
 // Carattere del logo e dei titoli (Outfit, licenza SIL OFL: vedi app/fonts/OFL.txt).
 const outfit = localFont({
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="it" data-theme="dark" className={outfit.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PRELOAD_VOICE_SCRIPT }} />
       </head>
       <body>
         <div className="app-glow" aria-hidden />

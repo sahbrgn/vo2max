@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GUIDE_STEPS, GUIDE_TIPS, nextStep, type GuideStepId } from "../lib/guide";
+import { getVoice, guideVoice, onFirstGesture, playVoice } from "../lib/voice";
 import { useApp } from "./AppState";
 import { Icon } from "./Icon";
 import { Omino } from "./Welcome";
@@ -108,33 +109,46 @@ export function Guide() {
     return () => document.body.classList.remove("has-guide");
   }, [mode]);
 
-  // La voce: ogni frase una volta sola. Se il telefono blocca l'audio, compare "Ascolta".
+  // La voce: ogni frase una volta sola. Se il telefono blocca l'audio, parte al primo tocco
+  // (o con "Ascolta").
   const [muted, setMuted] = useState(false);
   const [needTap, setNeedTap] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => setMuted(get(MUTE_KEY) === "1"), []);
+  // Precarico la prossima frase già mentre c'è il benvenuto, così poi parte senza attesa.
+  const nextKey = showTip ? tip!.key : (step?.id ?? null);
+  useEffect(() => {
+    if (nextKey && !muted && get(SAID_KEY(nextKey)) !== "1") getVoice(guideVoice(nextKey));
+  }, [nextKey, muted]);
   useEffect(() => {
     setNeedTap(false);
     if (!voiceKey || muted || get(SAID_KEY(voiceKey)) === "1") return;
-    const a = new Audio(`/guida/${voiceKey}.mp3`);
+    const a = getVoice(guideVoice(voiceKey));
     audio.current = a;
-    const t = setTimeout(() => {
-      a.play()
-        .then(() => set(SAID_KEY(voiceKey), "1"))
-        .catch(() => setNeedTap(true));
-    }, 500);
+    let offGesture = () => {};
+    playVoice(a)
+      .then(() => set(SAID_KEY(voiceKey), "1"))
+      .catch(() => {
+        setNeedTap(true);
+        offGesture = onFirstGesture((e) => {
+          if ((e.target as Element | null)?.closest?.(".guide-mute, .guide-close")) return;
+          listen();
+        });
+      });
     return () => {
-      clearTimeout(t);
+      offGesture();
       a.pause();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceKey, muted]);
 
   function listen() {
     if (!voiceKey) return;
+    const a = getVoice(guideVoice(voiceKey));
+    if (audio.current === a && !a.paused) return setNeedTap(false);
     audio.current?.pause();
-    const a = new Audio(`/guida/${voiceKey}.mp3`);
     audio.current = a;
-    a.play().catch(() => {});
+    playVoice(a).catch(() => {});
     set(SAID_KEY(voiceKey), "1");
     setNeedTap(false);
   }

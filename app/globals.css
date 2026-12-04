@@ -2387,6 +2387,20 @@ details.more summary::-webkit-details-marker {
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.3);
 }
+/* Voce in arrivo: una rotellina piccola, di solito si vede per un attimo. */
+.voice-loading {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: voice-spin 0.7s linear infinite;
+}
+@keyframes voice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 /* ---------- Fase 4: applausi, foto, card per le storie, sfida del mese ---------- */
 .people.cheers li > div {
